@@ -5,6 +5,8 @@ import { svelte } from '@sveltejs/vite-plugin-svelte'
 export default defineConfig(({ command }) => ({
   base: command === 'build' ? '/gridlet/' : '/',
   plugins: [svelte()],
+  // The engine runs in a module Web Worker (src/engine/worker.js).
+  worker: { format: 'es' },
   server: {
     port: 5173,
     fs: {

@@ -6,13 +6,21 @@ sur leurs lettres communes.
 - **Front** : Svelte 5 + Vite — saisie d'une liste de mots, **sens autorisé par
   mot** (horizontal / vertical / les deux), écart minimum, tri esthétique des
   résultats, pagination et statistiques.
-- **Moteur** : Rust compilé en **WebAssembly** — énumère les grilles possibles
-  et leurs croisements, exécuté directement dans le navigateur (aucun serveur).
+- **Moteur** : crate Rust partagée, compilée en **WebAssembly** (exécutée dans
+  un Web Worker du navigateur) et en **natif** (outil `gridlet` en ligne de
+  commande, futur serveur). Elle énumère les grilles et produit le **fichier SVG
+  prêt pour la découpe laser**, en millimètres.
 
 ```
 gridlet/
-├── engine/              # Crate Rust → WASM (l'algorithme)
-│   └── src/lib.rs       # Génération de grille + tests natifs
+├── engine/              # Crate Rust partagée (WASM + natif)
+│   ├── fonts/           # Police embarquée (Poppins SemiBold, licence OFL)
+│   └── src/
+│       ├── lib.rs       # Points d'entrée WASM
+│       ├── generate.rs  # Génération des grilles + tri esthétique
+│       ├── render.rs    # Rendu SVG laser / aperçu bois
+│       ├── outline.rs   # Contour de découpe (union + coins arrondis)
+│       └── bin/gridlet.rs  # Outil en ligne de commande
 └── web/                 # Application Svelte
     └── src/
         ├── engine/      # Wrapper JS + sortie wasm-pack (pkg/, générée)
@@ -55,6 +63,33 @@ cd engine
 cargo test
 ```
 
+## Fichier pour la découpe laser
+
+Le moteur produit un SVG dont les dimensions sont en **millimètres réels**
+(`width="274mm"`), importé à l'échelle exacte par LightBurn, xTool Creative
+Space, LaserGRBL ou Inkscape. Une couleur par opération :
+
+| Calque | Couleur | Opération |
+| --- | --- | --- |
+| Découpe | rouge `#FF0000` | contour de la plaque (suit les mots ou rectangle, coins arrondis) |
+| Cases | bleu `#0000FF` | gravure vectorielle du cadre de chaque case |
+| Lettres | noir `#000000` | gravure remplie ; lettres et dédicace converties en tracés |
+
+Les zones vides encerclées par les mots sont remplies (pas de chute), et les
+fentes de moins de 3 mm sont comblées pour ne jamais découper un copeau fragile.
+Le même rendu, en style « bois », sert d'aperçu dans l'interface : ce que le
+client voit est exactement ce qui sera découpé.
+
+### Outil en ligne de commande
+
+```bash
+cd engine
+cargo run --release --bin gridlet -- --mots "Paul,Camille,Arthur" --liste
+cargo run --release --bin gridlet -- --mots "Paul,Camille:v,Arthur" \
+  --case 20 --dedicace "Famille Martin · 2026" --plateau 600x400 --sortie grille.svg
+cargo run --release --bin gridlet -- --aide   # toutes les options
+```
+
 ## Comment fonctionne l'algorithme
 
 L'entrée : une liste de mots, chacun avec son sens autorisé (`horizontal`,
@@ -91,5 +126,5 @@ le critère choisi :
 ### Limites & pistes
 
 - La recherche est bornée (≤ 400 grilles, budget de nœuds) pour rester instantanée.
-- Pistes : export PNG / impression, sélection/épinglage de grilles favorites,
-  contraintes d'orientation par mot.
+- Pistes : export DXF, police pochoir pour les lettres ajourées, sélection /
+  épinglage de grilles favorites.

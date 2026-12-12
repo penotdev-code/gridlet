@@ -10,6 +10,16 @@
   let words = $state([makeWord('Paul'), makeWord('Camille'), makeWord('Arthur')])
   let gap = $state(1)
 
+  // Physical plate settings (millimetres), passed to the Rust SVG renderer.
+  let cellSize = $state(20)
+  let outline = $state('shape')
+  let dedication = $state('')
+  const plateOptions = $derived({
+    cell_size: cellSize,
+    outline,
+    dedication: dedication.trim() || null,
+  })
+
 
   let sortKey = $state('esthetique')
   let page = $state(0)
@@ -66,8 +76,6 @@
     }
     busy = true
     error = ''
-    // Let the button repaint to "Calcul…" before the synchronous WASM call.
-    await new Promise((r) => setTimeout(r, 0))
     const t0 = performance.now()
     try {
       const out = await generateGrid({
@@ -131,6 +139,20 @@
         <p class="hint">Cases vides minimum entre deux mots parallèles.</p>
       </div>
 
+      <div class="block">
+        <div class="block-head">
+          <h2>Plaque</h2>
+          <span class="count">{cellSize} mm</span>
+        </div>
+        <input type="range" min="12" max="35" step="1" bind:value={cellSize} />
+        <p class="hint">Côté d'une case de lettre.</p>
+        <div class="seg">
+          <button class:on={outline === 'shape'} onclick={() => (outline = 'shape')}>Suit les mots</button>
+          <button class:on={outline === 'rect'} onclick={() => (outline = 'rect')}>Rectangle</button>
+        </div>
+        <input class="text" type="text" maxlength="60" placeholder="Dédicace gravée (optionnel)" bind:value={dedication} />
+      </div>
+
       <button class="primary" onclick={generate} disabled={busy}>
         {busy ? 'Calcul…' : 'Générer les grilles'}
       </button>
@@ -176,7 +198,7 @@
       {#if pageGrids.length > 0}
         <div class="cards">
           {#each pageGrids as grid, i (grid.cells.map((c) => c.row + ',' + c.col + c.ch).join('|'))}
-            <GridCard {grid} rank={page * PAGE_SIZE + i + 1} />
+            <GridCard {grid} rank={page * PAGE_SIZE + i + 1} options={plateOptions} />
           {/each}
         </div>
 
@@ -297,6 +319,45 @@
     color: var(--accent);
   }
 
+  .seg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin-top: 14px;
+    padding: 4px;
+    border-radius: 10px;
+    background: var(--tile);
+  }
+  .seg button {
+    padding: 7px 8px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    transition: background 0.15s, color 0.15s;
+  }
+  .seg button.on {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow);
+  }
+  .text {
+    width: 100%;
+    margin-top: 12px;
+    padding: 9px 11px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 14px;
+  }
+  .text:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
   input[type='range'] {
     width: 100%;
     accent-color: var(--accent);
