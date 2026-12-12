@@ -1,23 +1,28 @@
-//! Gridlet engine: word-grid generation and laser-ready rendering.
+//! Gridlet engine: word-grid generation and workshop files.
 //!
 //! The same crate is compiled twice:
-//!   * to WebAssembly (`wasm-pack`) for the instant preview in the browser;
-//!   * natively, for the `gridlet` command-line tool and, later, the server
-//!     that re-validates orders and produces the cutting files.
+//!   * to WebAssembly (`wasm-pack … --no-default-features`) for the instant
+//!     grid search in the browser;
+//!   * natively, with the `atelier` feature, for the `gridlet` command-line
+//!     tool and, later, the server that re-validates orders and produces the
+//!     workshop files.
 //!
 //! Modules:
 //!   * [`generate`] enumerates grids from a list of words;
-//!   * [`render`] turns a grid into a millimetre-accurate SVG plate;
-//!   * [`outline`] computes the plate's cut outline.
+//!   * `glyph` letter outlines from the embedded fonts (atelier);
+//!   * `pieces` one cut tile per letter, laid out on laser sheets (atelier);
+//!   * `template` the printable 1:1 gluing template, as PDF (atelier).
 
 pub mod generate;
-pub mod outline;
-pub mod render;
+#[cfg(feature = "atelier")]
+pub mod glyph;
+#[cfg(feature = "atelier")]
+pub mod pieces;
+#[cfg(feature = "atelier")]
+pub mod template;
 
 pub use generate::{generate, sort_aesthetic, CellOut, GenerateInput, GridOut, Output, WordDir, WordSpec};
-pub use render::{render_svg, OutlineShape, RenderOptions, RenderOutput, RenderStyle};
 
-use serde::Deserialize;
 use wasm_bindgen::prelude::*;
 
 /// Generate crossword grids. `input` matches `GenerateInput`; the result matches
@@ -27,22 +32,5 @@ pub fn generate_grid(input: JsValue) -> Result<JsValue, JsValue> {
     let parsed: GenerateInput =
         serde_wasm_bindgen::from_value(input).map_err(|e| JsValue::from_str(&e.to_string()))?;
     let result = generate(parsed);
-    serde_wasm_bindgen::to_value(&result).map_err(|e| JsValue::from_str(&e.to_string()))
-}
-
-#[derive(Deserialize)]
-struct RenderInput {
-    grid: GridOut,
-    #[serde(default)]
-    options: RenderOptions,
-}
-
-/// Render a grid as an SVG plate. `input` is `{ grid, options }`; the result
-/// matches `RenderOutput` (`{ svg, width, height, fits }`, sizes in mm).
-#[wasm_bindgen]
-pub fn render_grid_svg(input: JsValue) -> Result<JsValue, JsValue> {
-    let parsed: RenderInput =
-        serde_wasm_bindgen::from_value(input).map_err(|e| JsValue::from_str(&e.to_string()))?;
-    let result = render_svg(&parsed.grid, &parsed.options);
     serde_wasm_bindgen::to_value(&result).map_err(|e| JsValue::from_str(&e.to_string()))
 }

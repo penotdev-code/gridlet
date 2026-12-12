@@ -1,32 +1,39 @@
 # Gridlet
 
-Générateur de grilles de mots croisés (style Scrabble) où les mots se croisent
-sur leurs lettres communes.
+Configurateur de **grilles de mots en bois** : le client saisit ses mots, le
+moteur les croise façon Scrabble, chaque lettre est découpée au laser sur sa
+propre tuile en MDF 3 mm, puis les tuiles sont collées sur un fond à l'aide
+d'un gabarit papier imprimé à l'échelle 1:1.
 
-- **Front** : Svelte 5 + Vite — saisie d'une liste de mots, **sens autorisé par
-  mot** (horizontal / vertical / les deux), écart minimum, tri esthétique des
-  résultats, pagination et statistiques.
-- **Moteur** : crate Rust partagée, compilée en **WebAssembly** (exécutée dans
-  un Web Worker du navigateur) et en **natif** (outil `gridlet` en ligne de
-  commande, futur serveur). Elle énumère les grilles et produit le **fichier SVG
-  prêt pour la découpe laser**, en millimètres.
+- **Front** : Svelte 5 + Vite. Configurateur en 3 étapes (Mots, Style,
+  Gravure) avec aperçu animé des tuiles en bois : mode *Lettre seule* ou
+  *Scrabble* (points gravés), 4 polices, taille des lettres, cases S/M/L.
+- **Moteur** : crate Rust partagée. En **WebAssembly** (Web Worker du
+  navigateur), elle ne fait que calculer les grilles. En **natif** (outil
+  `gridlet`, futur serveur / Raspberry Pi), elle produit aussi les fichiers
+  d'atelier : plaques de découpe et gabarit de collage.
 
 ```
 gridlet/
 ├── engine/              # Crate Rust partagée (WASM + natif)
-│   ├── fonts/           # Police embarquée (Poppins SemiBold, licence OFL)
+│   ├── fonts/           # Polices embarquées (Poppins, Fraunces, Space Mono, Caveat — OFL)
 │   └── src/
-│       ├── lib.rs       # Points d'entrée WASM
+│       ├── lib.rs       # Point d'entrée WASM (generate_grid)
 │       ├── generate.rs  # Génération des grilles + tri esthétique
-│       ├── render.rs    # Rendu SVG laser / aperçu bois
-│       ├── outline.rs   # Contour de découpe (union + coins arrondis)
+│       ├── glyph.rs     # Lettres converties en tracés (mm), points Scrabble
+│       ├── pieces.rs    # Tuiles + rangement sur le moins de plaques possible
+│       ├── template.rs  # Gabarit de collage PDF A4 à l'échelle 1:1
 │       └── bin/gridlet.rs  # Outil en ligne de commande
 └── web/                 # Application Svelte
     └── src/
         ├── engine/      # Wrapper JS + sortie wasm-pack (pkg/, générée)
-        ├── lib/         # Composants (WordRow, GridView)
-        └── App.svelte   # Interface principale
+        ├── lib/         # Étapes, aperçu des tuiles, configuration
+        └── App.svelte   # Configurateur
 ```
+
+La feature Cargo `atelier` (activée par défaut) regroupe glyph, pieces et
+template. Le build WASM la désactive (`--no-default-features`) : le module
+envoyé au navigateur pèse ~100 Ko.
 
 ## Prérequis
 
@@ -63,32 +70,32 @@ cd engine
 cargo test
 ```
 
-## Fichier pour la découpe laser
-
-Le moteur produit un SVG dont les dimensions sont en **millimètres réels**
-(`width="274mm"`), importé à l'échelle exacte par LightBurn, xTool Creative
-Space, LaserGRBL ou Inkscape. Une couleur par opération :
-
-| Calque | Couleur | Opération |
-| --- | --- | --- |
-| Découpe | rouge `#FF0000` | contour de la plaque (suit les mots ou rectangle, coins arrondis) |
-| Cases | bleu `#0000FF` | gravure vectorielle du cadre de chaque case |
-| Lettres | noir `#000000` | gravure remplie ; lettres et dédicace converties en tracés |
-
-Les zones vides encerclées par les mots sont remplies (pas de chute), et les
-fentes de moins de 3 mm sont comblées pour ne jamais découper un copeau fragile.
-Le même rendu, en style « bois », sert d'aperçu dans l'interface : ce que le
-client voit est exactement ce qui sera découpé.
-
-### Outil en ligne de commande
+## Fichiers d'atelier (découpe laser)
 
 ```bash
 cd engine
 cargo run --release --bin gridlet -- --mots "Paul,Camille,Arthur" --liste
 cargo run --release --bin gridlet -- --mots "Paul,Camille:v,Arthur" \
-  --case 20 --dedicace "Famille Martin · 2026" --plateau 600x400 --sortie grille.svg
+  --mode scrabble --police elegante --case 20 --lettre 56 --titre "Famille Martin"
 cargo run --release --bin gridlet -- --aide   # toutes les options
 ```
+
+Le dossier `./atelier` (option `--dossier`) reçoit :
+
+| Fichier | Contenu |
+| --- | --- |
+| `plaque-N.svg` | plaque complète : gravure (noir, rempli) puis découpe (rouge `#FF0000`, trait fin) |
+| `plaque-N-gravure.svg` | la gravure seule (un réglage LaserGRBL par fichier) |
+| `plaque-N-decoupe.svg` | la découpe seule, à lancer après la gravure |
+| `gabarit.pdf` | gabarit de collage A4, échelle 1:1, avec règle de contrôle de 50 mm |
+| `grille.json` | la grille choisie (mots, positions) |
+
+Les SVG sont en **millimètres réels**. Les tuiles sont rangées sur des plaques
+de 460 × 810 mm par défaut (`--plaque`, `--marge`, `--espacement`), regroupées
+par lettre (les lettres identiques sont interchangeables), pour utiliser le
+moins de plaques possible. Le gabarit se découpe entre les tuiles, jamais au
+milieu d'une case, et choisit portrait ou paysage selon ce qui demande le moins
+de pages.
 
 ## Comment fonctionne l'algorithme
 
@@ -126,5 +133,4 @@ le critère choisi :
 ### Limites & pistes
 
 - La recherche est bornée (≤ 400 grilles, budget de nœuds) pour rester instantanée.
-- Pistes : export DXF, police pochoir pour les lettres ajourées, sélection /
-  épinglage de grilles favorites.
+- Pistes : génération du G-code et envoi au Raspberry Pi, commande en ligne (Supabase + Stripe), prix.

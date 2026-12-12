@@ -1,21 +1,24 @@
-//! `gridlet` — command-line tool to produce laser-ready SVG plates.
+//! `gridlet` — command-line tool producing the workshop files for a grid:
+//! the laser sheets (one cut tile per letter) and the paper gluing template.
 //!
 //! Examples:
-//!   gridlet --mots "Paul,Camille,Arthur" --sortie grille.svg
-//!   gridlet --mots "Paul:h,Camille:v,Arthur" --liste
-//!   gridlet --mots "Paul,Camille,Arthur" --choix 3 --dedicace "Famille Martin" --apercu
+//!   gridlet --mots "Paul,Camille,Arthur" --liste
+//!   gridlet --mots "Paul:h,Camille:v,Arthur" --dossier atelier
+//!   gridlet --mots "Paul,Camille,Arthur" --choix 3 --police elegante --mode scrabble
 //!
 //! Run `gridlet --aide` for every option.
 
-use gridlet_engine::{
-    generate, render_svg, sort_aesthetic, GenerateInput, GridOut, OutlineShape, RenderOptions,
-    RenderStyle, WordDir, WordSpec,
-};
+use gridlet_engine::glyph::FontChoice;
+use gridlet_engine::pieces::{workshop, SheetOptions, TileMode, TileOptions};
+use gridlet_engine::template::template_pdf;
+use gridlet_engine::{generate, sort_aesthetic, GenerateInput, GridOut, WordDir, WordSpec};
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 const AIDE: &str = "\
-gridlet : génère une grille de mots et son fichier SVG prêt pour la découpe laser.
+gridlet : génère une grille de mots et les fichiers d'atelier pour la découper
+lettre par lettre au laser, plus le gabarit papier pour coller les lettres.
 
 Usage : gridlet --mots \"Paul,Camille,Arthur\" [options]
 
@@ -24,28 +27,28 @@ Mots
                         imposer le sens (ex. \"Paul:h,Camille:v\")
   --ecart N             cases vides minimum entre mots parallèles (0-5, défaut 1)
   --liste               affiche les meilleures grilles en texte et s'arrête
-  --choix N             numéro de la grille à exporter (défaut 1 = la plus belle)
+  --choix N             numéro de la grille à produire (défaut 1 = la plus belle)
 
-Dimensions (mm)
+Lettres (mm)
   --case MM             côté d'une case (défaut 20)
-  --espacement MM       espace entre deux cases (défaut 2)
-  --marge MM            matière autour des lettres (défaut 6)
-  --rayon MM            arrondi des coins du contour (défaut 4)
-  --lettre RATIO        hauteur des capitales / côté de case (défaut 0.55)
-  --contour forme|rect  contour qui suit les mots ou rectangle (défaut forme)
-  --sans-cases          ne grave pas le cadre des cases
-  --ajours              découpe aussi les zones vides encerclées par les mots
-  --dedicace TEXTE      texte gravé sous la grille
-  --taille-dedicace MM  hauteur des capitales de la dédicace (défaut 6)
-  --plateau LxH         surface utile de la laser, ex. 600x400 (vérifie que ça rentre)
+  --lettre RATIO        hauteur des capitales / côté de case (défaut 0.56)
+  --police NOM          moderne | elegante | machine | manuscrite (défaut moderne)
+  --mode NOM            simple | scrabble (points en bas à droite) (défaut simple)
+  --ecart-collage MM    espace entre les lettres une fois collées (défaut 2)
+
+Plaques
+  --plaque LxH          taille de la plaque de MDF, ex. 460x810 (défaut : plateau
+                        de la NEJE Master 2S Max, 460x810)
+  --marge MM            bord inutilisé de la plaque (défaut 5)
+  --espacement MM       matière entre deux lettres sur la plaque (défaut 1.5)
 
 Sortie
-  --sortie FICHIER      fichier SVG (défaut grille.svg)
-  --apercu              rendu « bois » pour le client au lieu des calques laser
-  --json                écrit la grille choisie en JSON à côté du SVG
+  --dossier CHEMIN      dossier des fichiers (défaut ./atelier)
+  --titre TEXTE         titre imprimé sur le gabarit (défaut : les mots)
 
-Calques du SVG laser : rouge #FF0000 = découpe, bleu #0000FF = gravure des cases,
-noir #000000 = gravure remplie des lettres.
+Fichiers produits : plaque-N.svg (gravure noire + découpe rouge), plaque-N-gravure.svg
+et plaque-N-decoupe.svg (une opération par fichier, pour LaserGRBL), gabarit.pdf
+(à imprimer à 100 %) et grille.json.
 ";
 
 fn parse_args() -> Result<HashMap<String, String>, String> {
@@ -56,7 +59,7 @@ fn parse_args() -> Result<HashMap<String, String>, String> {
             .strip_prefix("--")
             .ok_or_else(|| format!("argument inattendu : {a}"))?
             .to_string();
-        let flag = matches!(key.as_str(), "liste" | "apercu" | "sans-cases" | "ajours" | "json" | "aide" | "help");
+        let flag = matches!(key.as_str(), "liste" | "aide" | "help");
         if flag {
             map.insert(key, String::new());
         } else {
@@ -96,13 +99,13 @@ fn ascii(g: &GridOut) -> String {
 
 fn run() -> Result<(), String> {
     let args = parse_args()?;
-    if args.contains_key("aide") || args.contains_key("help") || !args.contains_key("mots") {
+    if args.contains_key("aide") || args.contains_key("help") {
         print!("{AIDE}");
-        return if args.contains_key("mots") || args.contains_key("aide") || args.contains_key("help") {
-            Ok(())
-        } else {
-            Err("--mots est obligatoire".into())
-        };
+        return Ok(());
+    }
+    if !args.contains_key("mots") {
+        print!("{AIDE}");
+        return Err("--mots est obligatoire".into());
     }
 
     let words: Vec<WordSpec> = args["mots"]
@@ -152,57 +155,73 @@ fn run() -> Result<(), String> {
         .get(choice.saturating_sub(1))
         .ok_or_else(|| format!("--choix {choice} : seulement {} grilles", out.grids.len()))?;
 
-    let defaults = RenderOptions::default();
-    let (max_width, max_height) = match args.get("plateau") {
-        None => (None, None),
+    let td = TileOptions::default();
+    let tile = TileOptions {
+        cell_size: num(&args, "case", td.cell_size)?,
+        letter_ratio: num(&args, "lettre", td.letter_ratio)?,
+        assembly_gap: num(&args, "ecart-collage", td.assembly_gap)?,
+        font: match args.get("police") {
+            None => td.font,
+            Some(p) => FontChoice::parse(p).ok_or_else(|| format!("--police : « {p} » inconnue"))?,
+        },
+        mode: match args.get("mode").map(String::as_str) {
+            None | Some("simple") => TileMode::Simple,
+            Some("scrabble") => TileMode::Scrabble,
+            Some(m) => return Err(format!("--mode : « {m} » inconnu (simple ou scrabble)")),
+        },
+        ..td
+    };
+    let sd = SheetOptions::default();
+    let (width, height) = match args.get("plaque") {
+        None => (sd.width, sd.height),
         Some(v) => {
-            let (w, h) = v
-                .to_lowercase()
-                .split_once('x')
-                .map(|(a, b)| (a.trim().to_string(), b.trim().to_string()))
-                .ok_or("--plateau attend LxH, ex. 600x400")?;
-            let p = |s: &str| s.replace(',', ".").parse::<f64>().map_err(|_| "--plateau invalide".to_string());
-            (Some(p(&w)?), Some(p(&h)?))
+            let (w, h) = v.to_lowercase().split_once('x').map(|(a, b)| (a.trim().to_string(), b.trim().to_string()))
+                .ok_or("--plaque attend LxH, ex. 460x810")?;
+            let p = |s: &str| s.replace(',', ".").parse::<f64>().map_err(|_| "--plaque invalide".to_string());
+            (p(&w)?, p(&h)?)
         }
     };
-    let opts = RenderOptions {
-        cell_size: num(&args, "case", defaults.cell_size)?,
-        cell_spacing: num(&args, "espacement", defaults.cell_spacing)?,
-        margin: num(&args, "marge", defaults.margin)?,
-        corner_radius: num(&args, "rayon", defaults.corner_radius)?,
-        letter_ratio: num(&args, "lettre", defaults.letter_ratio)?,
-        cell_frames: !args.contains_key("sans-cases"),
-        outline: match args.get("contour").map(String::as_str) {
-            None | Some("forme") => OutlineShape::Shape,
-            Some("rect") => OutlineShape::Rect,
-            Some(o) => return Err(format!("--contour : « {o} » inconnu (forme ou rect)")),
-        },
-        fill_holes: !args.contains_key("ajours"),
-        dedication: args.get("dedicace").cloned(),
-        dedication_size: num(&args, "taille-dedicace", defaults.dedication_size)?,
-        max_width,
-        max_height,
-        style: if args.contains_key("apercu") { RenderStyle::Preview } else { RenderStyle::Laser },
-        ..defaults
+    let sheet = SheetOptions {
+        width,
+        height,
+        margin: num(&args, "marge", sd.margin)?,
+        spacing: num(&args, "espacement", sd.spacing)?,
+        ..sd
     };
 
-    let rendered = render_svg(grid, &opts);
-    let path = args.get("sortie").cloned().unwrap_or_else(|| "grille.svg".into());
-    std::fs::write(&path, &rendered.svg).map_err(|e| format!("écriture de {path} : {e}"))?;
-    if args.contains_key("json") {
-        let jpath = format!("{}.json", path.trim_end_matches(".svg"));
-        let json = serde_json::to_string_pretty(grid).map_err(|e| e.to_string())?;
-        std::fs::write(&jpath, json).map_err(|e| format!("écriture de {jpath} : {e}"))?;
+    let w = workshop(grid, &tile, &sheet)?;
+    let dir = PathBuf::from(args.get("dossier").cloned().unwrap_or_else(|| "atelier".into()));
+    std::fs::create_dir_all(&dir).map_err(|e| format!("création de {} : {e}", dir.display()))?;
+    let write = |name: &str, bytes: &[u8]| {
+        let p = dir.join(name);
+        std::fs::write(&p, bytes).map_err(|e| format!("écriture de {} : {e}", p.display()))
+    };
+    for (i, s) in w.sheets.iter().enumerate() {
+        write(&format!("plaque-{}.svg", i + 1), s.svg.as_bytes())?;
+        write(&format!("plaque-{}-gravure.svg", i + 1), s.engrave_svg.as_bytes())?;
+        write(&format!("plaque-{}-decoupe.svg", i + 1), s.cut_svg.as_bytes())?;
     }
+    let title = args.get("titre").cloned().unwrap_or_else(|| {
+        words.iter().map(|w| w.text.as_str()).collect::<Vec<_>>().join(", ")
+    });
+    write("gabarit.pdf", &template_pdf(grid, &tile, &title))?;
+    write("grille.json", serde_json::to_string_pretty(grid).map_err(|e| e.to_string())?.as_bytes())?;
 
     println!("{}", ascii(grid));
     println!(
-        "{path} : plaque de {:.1} x {:.1} mm ({} lettres, {} croisements)",
-        rendered.width, rendered.height, grid.letters, grid.crossings
+        "Grille assemblée : {:.1} x {:.1} cm, {} lettres à découper.",
+        w.grid_width / 10.0,
+        w.grid_height / 10.0,
+        w.tile_count
     );
-    if rendered.fits == Some(false) {
-        eprintln!("Attention : la plaque ne rentre pas sur le plateau indiqué, même tournée.");
-    }
+    println!(
+        "{} plaque(s) de {} x {} mm ({} lettres max par plaque). Fichiers dans {}",
+        w.sheets.len(),
+        sheet.width,
+        sheet.height,
+        w.per_sheet,
+        dir.display()
+    );
     Ok(())
 }
 

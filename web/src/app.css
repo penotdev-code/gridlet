@@ -1,18 +1,22 @@
 :root {
-  --bg: #f4f1ea;
+  --bg: #eef0ec;
   --surface: #ffffff;
-  --ink: #2c2a26;
-  --muted: #8a857c;
-  --line: #e4ded2;
-  --accent: #c9745b;
-  --accent-soft: #f3ddd4;
-  --tile: #fbf8f1;
-  --tile-cross: #fdeee7;
-  --shadow: 0 1px 2px rgba(44, 42, 38, 0.06), 0 6px 18px rgba(44, 42, 38, 0.06);
+  --ink: #1e2420;
+  --muted: #5b635d;
+  --line: #dde1db;
+  --line-strong: #c9cfc8;
+  --accent: #1f5e4b;
+  --accent-dark: #163f33;
+  --accent-soft: #e6efea;
+  --wood: #d2a877;
+  --wood-ink: #3b2410;
+  --gold: #c9a06a;
+  --display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
 
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--ink);
   background: var(--bg);
+  -webkit-font-smoothing: antialiased;
 }
 
 * {
@@ -22,9 +26,7 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background:
-    radial-gradient(1200px 600px at 80% -10%, #fbf9f4, transparent),
-    var(--bg);
+  background: var(--bg);
 }
 
 button {
@@ -32,11 +34,20 @@ button {
   cursor: pointer;
 }
 
-h1, h2, h3 {
-  font-weight: 650;
-  letter-spacing: -0.01em;
+input {
+  font: inherit;
 }
 
-input[type="text"] {
-  font: inherit;
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
