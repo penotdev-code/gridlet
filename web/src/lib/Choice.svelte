@@ -11,6 +11,7 @@
         role="radio"
         aria-checked={value === o.value}
         class:on={value === o.value}
+        disabled={o.disabled}
         onclick={() => onchange(o.value)}
       >
         {@render children(o)}
@@ -52,6 +53,11 @@
   button:hover {
     transform: translateY(-1px);
     border-color: var(--line-strong);
+  }
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
   }
   button.on {
     border-color: var(--accent);

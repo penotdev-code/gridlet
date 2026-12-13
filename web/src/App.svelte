@@ -5,10 +5,10 @@
   import { fade, fly } from 'svelte/transition'
   import { generateGrid } from './engine/index.js'
   import { annotate, SORTERS } from './lib/metrics.js'
-  import { MODES, FONTS, SIZES, MATERIAL, ASSEMBLY_GAP_MM } from './lib/config.js'
+  import { MODES, FONTS, SIZES, MATERIAL, ASSEMBLY_GAP_MM, OFFERS, FRAMES, fitFrame, suggestFrame } from './lib/config.js'
   import WordsStep from './lib/WordsStep.svelte'
   import StyleStep from './lib/StyleStep.svelte'
-  import EngraveStep from './lib/EngraveStep.svelte'
+  import FormatStep from './lib/FormatStep.svelte'
   import TilePreview from './lib/TilePreview.svelte'
   import Thumbs from './lib/Thumbs.svelte'
 
@@ -22,6 +22,9 @@
   let fontKey = $state('moderne')
   let letterPct = $state(56)
   let sizeKey = $state('M')
+  let offer = $state('lettres')
+  // Frame picked by the customer; null = the suggested one for the layout.
+  let frameKey = $state(null)
 
   const font = $derived(FONTS.find((f) => f.value === fontKey))
   const size = $derived(SIZES.find((s) => s.value === sizeKey))
@@ -82,13 +85,22 @@
     ))
 
   // --- Derived display --------------------------------------------------------
-  const STEPS = ['Mots', 'Style', 'Gravure']
+  const STEPS = ['Mots', 'Style', 'Format']
   const cm = (mm) => (mm / 10).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
   const dims = $derived.by(() => {
     if (!grid) return null
-    const p = size.mm + ASSEMBLY_GAP_MM
+    const p = cellMm + ASSEMBLY_GAP_MM
     return { w: grid.cols * p - ASSEMBLY_GAP_MM, h: grid.rows * p - ASSEMBLY_GAP_MM }
   })
+  // Frame offer: which sizes fit this layout, and the tile size in each.
+  const fits = $derived(
+    Object.fromEntries(FRAMES.map((f) => [f.value, grid ? fitFrame(f, grid.cols, grid.rows) : null]))
+  )
+  const suggested = $derived(grid ? suggestFrame(grid.cols, grid.rows) : null)
+  const frame = $derived(frameKey && fits[frameKey] ? frameKey : suggested)
+  const frameFit = $derived(offer === 'cadre' && frame ? fits[frame] : null)
+  const cellMm = $derived(frameFit ? frameFit.cell : size.mm)
+  const noFrame = $derived(offer === 'cadre' && !!grid && !frame)
   const placed = $derived(grid?.words ?? 0)
   const incomplete = $derived(!!grid && placed < words.length)
 
@@ -129,7 +141,18 @@
           {:else if step === 1}
             <StyleStep {mode} font={fontKey} onmode={(v) => (mode = v)} onfont={(v) => (fontKey = v)} />
           {:else}
-            <EngraveStep {letterPct} size={sizeKey} onletter={(v) => (letterPct = v)} onsize={(v) => (sizeKey = v)} />
+            <FormatStep
+              {offer}
+              size={sizeKey}
+              {frame}
+              {fits}
+              {suggested}
+              {letterPct}
+              onoffer={(v) => (offer = v)}
+              onsize={(v) => (sizeKey = v)}
+              onframe={(v) => (frameKey = v)}
+              onletter={(v) => (letterPct = v)}
+            />
           {/if}
         </div>
       {/key}
@@ -147,7 +170,8 @@
       <div class="panel">
         <div class="bar">
           <div class="pills">
-            {#if dims}<span class="pill wood">{cm(dims.w)} × {cm(dims.h)} cm</span>{/if}
+            {#if frameFit}<span class="pill wood">Cadre {frameFit.w / 10} × {frameFit.h / 10} cm</span>
+            {:else if dims}<span class="pill wood">{cm(dims.w)} × {cm(dims.h)} cm</span>{/if}
             <span class="pill">{grid ? `${placed}/${words.length} mots placés` : `${words.length} mot${words.length > 1 ? 's' : ''}`}</span>
             {#if busy}<span class="pill busy" transition:fade={{ duration: 120 }}>Calcul…</span>{/if}
           </div>
@@ -156,7 +180,7 @@
             Une autre disposition
           </button>
         </div>
-        <TilePreview {grid} {mode} {font} {letterPct} cellMm={size.mm}>
+        <TilePreview {grid} {mode} {font} {letterPct} {cellMm} board={frameFit}>
           <p class="empty">
             {#if error}{error}
             {:else if words.length === 0}Ajoutez vos premiers mots pour voir la grille apparaître.
@@ -164,6 +188,12 @@
             {/if}
           </p>
         </TilePreview>
+        {#if noFrame}
+          <p class="warn" transition:fade>
+            Cette grille est trop grande pour nos cadres : retirez un mot, essayez une autre disposition
+            ou choisissez les lettres seules.
+          </p>
+        {/if}
         {#if incomplete}
           <p class="warn" transition:fade>
             {words.length - placed} mot{words.length - placed > 1 ? 's' : ''} ne trouve{words.length - placed > 1 ? 'nt' : ''} pas de place.
@@ -182,7 +212,12 @@
     <aside class="summary" aria-label="Récapitulatif">
       <h2>Votre grille</h2>
       <dl>
-        <dt>Format</dt><dd>{dims ? `${cm(dims.w)} × ${cm(dims.h)} cm` : '—'}</dd>
+        <dt>Offre</dt><dd>{OFFERS.find((o) => o.value === offer).label}</dd>
+        {#if offer === 'cadre'}
+          <dt>Cadre</dt><dd>{frameFit ? `${frameFit.w / 10} × ${frameFit.h / 10} cm` : '—'}</dd>
+        {/if}
+        <dt>Grille</dt><dd>{dims ? `${cm(dims.w)} × ${cm(dims.h)} cm` : '—'}</dd>
+        <dt>Cases</dt><dd>{String(cellMm).replace('.', ',')} mm</dd>
         <dt>Matière</dt><dd>{MATERIAL}</dd>
         <dt>Mode</dt><dd>{MODES.find((m) => m.value === mode).label}</dd>
         <dt>Police</dt><dd>{font.label}</dd>
@@ -190,7 +225,9 @@
       </dl>
       <div class="price"><span>Prix</span><strong>[PRIX] €</strong></div>
       <p class="note">
-        Chaque lettre est découpée et gravée dans notre atelier, puis expédiée en Colissimo suivi.
+        {offer === 'cadre'
+          ? 'Chaque lettre est découpée, gravée et collée dans notre atelier, puis le cadre est expédié en Colissimo suivi.'
+          : 'Chaque lettre est découpée et gravée dans notre atelier, puis expédiée en Colissimo suivi avec le gabarit de collage.'}
         Produit personnalisé : pas de droit de rétractation.
       </p>
       <button class="buy" onclick={order}>Commander · paiement sécurisé</button>

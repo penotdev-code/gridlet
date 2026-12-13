@@ -90,23 +90,30 @@ fn pages_for(w: f64, h: f64, aw: f64, ah: f64) -> (usize, usize) {
 }
 
 /// Build the template PDF. `title` is printed in each page header.
-pub fn template_pdf(grid: &GridOut, opts: &TileOptions, title: &str) -> Vec<u8> {
+///
+/// With `board` (`width, height` in mm, as hung), the template covers the
+/// whole backing board of a frame, with its outline and the grid centred: lay
+/// it on the board edge to edge and glue the tiles in place.
+pub fn template_pdf(grid: &GridOut, opts: &TileOptions, title: &str, board: Option<(f64, f64)>) -> Vec<u8> {
     let s = opts.cell_size;
     let gap = opts.assembly_gap.max(0.0);
     let pitch = s + gap;
     let gw = grid.cols as f64 * pitch - gap;
     let gh = grid.rows as f64 * pitch - gap;
+    // Drawing size, and where the grid sits in it.
+    let (dw, dh) = board.unwrap_or((gw, gh));
+    let (gx, gy) = ((dw - gw) / 2.0, (dh - gh) / 2.0);
 
     // Portrait or landscape, whichever needs fewer pages (portrait on a tie).
     let portrait = (PAGE_W, PAGE_H);
     let landscape = (PAGE_H, PAGE_W);
     let area = |(pw, ph): (f64, f64)| (pw - 2.0 * SIDE, ph - TOP - BOTTOM);
     let (ap, al) = (area(portrait), area(landscape));
-    let np = pages_for(gw, gh, ap.0, ap.1);
-    let nl = pages_for(gw, gh, al.0, al.1);
+    let np = pages_for(dw, dh, ap.0, ap.1);
+    let nl = pages_for(dw, dh, al.0, al.1);
     let ((pw, ph), (mut aw, mut ah), (mut nx, mut ny)) =
         if nl.0 * nl.1 < np.0 * np.1 { (landscape, al, nl) } else { (portrait, ap, np) };
-    if nx * ny > 1 {
+    if nx * ny > 1 && board.is_none() {
         // Split pages between tiles, never through one.
         let snap = |a: f64| (((a + gap) / pitch).floor() * pitch).max(pitch);
         aw = snap(aw);
@@ -128,7 +135,9 @@ pub fn template_pdf(grid: &GridOut, opts: &TileOptions, title: &str) -> Vec<u8> 
             // Header.
             ops.push_str("0 g\n");
             text(&mut ops, SIDE, 9.0, 4.2, true, &format!("Gabarit de collage \u{2014} {title}"));
-            let info = if single {
+            let info = if let (Some((bw, bh)), true) = (board, single) {
+                format!("Imprimer \u{e0} 100 % (taille r\u{e9}elle). Fond du cadre {} \u{d7} {} cm, {} lettres.", n(bw / 10.0), n(bh / 10.0), grid.cells.len())
+            } else if single {
                 format!("Imprimer \u{e0} 100 % (taille r\u{e9}elle). Grille {} \u{d7} {} mm, {} lettres.", n(gw), n(gh), grid.cells.len())
             } else {
                 format!(
@@ -140,13 +149,24 @@ pub fn template_pdf(grid: &GridOut, opts: &TileOptions, title: &str) -> Vec<u8> 
             text(&mut ops, SIDE, 14.0, 3.0, false, &info);
 
             // Grid region visible on this page.
-            let (ox, oy) = if single {
-                (SIDE + (aw - gw) / 2.0, TOP + (ah - gh).max(0.0) / 2.0)
+            // Drawing origin on this page.
+            let (dx, dy) = if single {
+                (SIDE + (aw - dw) / 2.0, TOP + (ah - dh).max(0.0) / 2.0)
             } else {
                 (SIDE - px as f64 * aw, TOP - py as f64 * ah)
             };
+            let (ox, oy) = (dx + gx, dy + gy);
             ops.push_str("q\n");
             ops.push_str(&format!("{} {} {} {} re W n\n", n(SIDE), n(TOP), n(aw), n(ah)));
+            if board.is_some() {
+                // Board outline, with the centre lines as alignment marks.
+                ops.push_str(&format!("0 G 0.4 w {} {} {} {} re S\n", n(dx), n(dy), n(dw), n(dh)));
+                ops.push_str(&format!(
+                    "0.6 G 0.2 w [1 2] 0 d {} {} m {} {} l S {} {} m {} {} l S [] 0 d\n",
+                    n(dx + dw / 2.0), n(dy), n(dx + dw / 2.0), n(dy + 8.0),
+                    n(dx), n(dy + dh / 2.0), n(dx + 8.0), n(dy + dh / 2.0)
+                ));
+            }
             for c in &grid.cells {
                 let x = ox + c.col as f64 * pitch;
                 let y = oy + c.row as f64 * pitch;
@@ -250,7 +270,7 @@ mod tests {
 
     #[test]
     fn small_grid_fits_one_page() {
-        let pdf = template_pdf(&grid(&["Paul", "Camille", "Arthur"]), &TileOptions::default(), "Test");
+        let pdf = template_pdf(&grid(&["Paul", "Camille", "Arthur"]), &TileOptions::default(), "Test", None);
         assert!(pdf.starts_with(b"%PDF-1.4"));
         assert!(pdf.ends_with(b"%%EOF\n"));
         assert_eq!(page_count(&pdf), 1);
@@ -260,12 +280,12 @@ mod tests {
     fn large_grid_is_split_over_pages() {
         let opts = TileOptions { cell_size: 40.0, ..Default::default() };
         let g = grid(&["Etienne", "Odile", "Bertrand", "Louis", "Thomas", "Marie-Claire", "Paul"]);
-        assert!(page_count(&template_pdf(&g, &opts, "Test")) > 1);
+        assert!(page_count(&template_pdf(&g, &opts, "Test", None)) > 1);
     }
 
     #[test]
     fn xref_offsets_point_at_objects() {
-        let pdf = template_pdf(&grid(&["Paul", "Camille"]), &TileOptions::default(), "Test");
+        let pdf = template_pdf(&grid(&["Paul", "Camille"]), &TileOptions::default(), "Test", None);
         let find = |hay: &[u8], needle: &[u8]| hay.windows(needle.len()).rposition(|w| w == needle).unwrap();
         let sx = find(&pdf, b"startxref\n") + 10;
         let end = sx + pdf[sx..].iter().position(|&b| b == b'\n').unwrap();
@@ -274,6 +294,15 @@ mod tests {
         let first_line = &pdf[xref_at..].split(|&b| b == b'\n').nth(3).unwrap()[..10];
         let first: usize = std::str::from_utf8(first_line).unwrap().parse().unwrap();
         assert!(pdf[first..].starts_with(b"1 0 obj"));
+    }
+
+    #[test]
+    fn frame_template_covers_the_board() {
+        let g = grid(&["Paul", "Camille", "Arthur"]);
+        let pdf = template_pdf(&g, &TileOptions::default(), "Test", Some((300.0, 400.0)));
+        // 300 x 400 mm on A4 (186 x 259 usable): 2 x 2 portrait pages.
+        assert_eq!(page_count(&pdf), 4);
+        assert!(String::from_utf8_lossy(&pdf).contains("300 400 re S"));
     }
 
     #[test]

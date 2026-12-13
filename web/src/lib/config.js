@@ -35,3 +35,53 @@ export function scrabblePoints(ch) {
   const base = ch.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase()
   return POINTS[base] ?? null
 }
+
+// --- Offers ------------------------------------------------------------------
+
+export const OFFERS = [
+  { value: 'lettres', label: 'Lettres seules', hint: 'à coller vous-même' },
+  { value: 'cadre', label: 'Cadre prêt à accrocher', hint: 'lettres déjà collées' },
+]
+
+/**
+ * Standard frame sizes (backing board, mm, portrait), as found in DIY stores.
+ * Mirrors engine/src/frame.rs: keep both in step.
+ */
+export const FRAMES = [
+  { value: '30x30', w: 300, h: 300 },
+  { value: '30x40', w: 300, h: 400 },
+  { value: '40x40', w: 400, h: 400 },
+  { value: '40x50', w: 400, h: 500 },
+  { value: '50x50', w: 500, h: 500 },
+  { value: '50x70', w: 500, h: 700 },
+]
+const CELL_MIN = 12
+const CELL_MAX = 35
+const MARGIN_RATIO = 0.1
+const MARGIN_MIN = 25
+/** Below this tile size, a frame is not the one we suggest first. */
+const CELL_COMFORT = 18
+
+function cellFor(cols, rows, w, h, gap) {
+  const m = Math.max(MARGIN_RATIO * Math.min(w, h), MARGIN_MIN)
+  const byW = (w - 2 * m + gap) / cols - gap
+  const byH = (h - 2 * m + gap) / rows - gap
+  return Math.floor(Math.min(byW, byH, CELL_MAX) * 2) / 2
+}
+
+/**
+ * How a `cols × rows` grid sits in `frame`: tile side (mm) and board size as
+ * hung (landscape when that gives bigger tiles), or null if it does not fit.
+ */
+export function fitFrame(frame, cols, rows, gap = ASSEMBLY_GAP_MM) {
+  const portrait = cellFor(cols, rows, frame.w, frame.h, gap)
+  const landscape = cellFor(cols, rows, frame.h, frame.w, gap)
+  const [cell, w, h] = landscape > portrait ? [landscape, frame.h, frame.w] : [portrait, frame.w, frame.h]
+  return cell >= CELL_MIN ? { cell, w, h } : null
+}
+
+/** The frame we suggest: the smallest with comfortable tiles, else the biggest that fits. */
+export function suggestFrame(cols, rows) {
+  const ok = FRAMES.filter((f) => fitFrame(f, cols, rows))
+  return (ok.find((f) => fitFrame(f, cols, rows).cell >= CELL_COMFORT) ?? ok.at(-1))?.value ?? null
+}

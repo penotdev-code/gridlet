@@ -11,9 +11,12 @@
 //!   * [`generate`] enumerates grids from a list of words;
 //!   * `glyph` letter outlines from the embedded fonts (atelier);
 //!   * `pieces` one cut tile per letter, laid out on laser sheets (atelier);
+//!   * `frame` standard frame sizes and tile fitting (atelier);
 //!   * `template` the printable 1:1 gluing template, as PDF (atelier).
 
 pub mod generate;
+#[cfg(feature = "atelier")]
+pub mod frame;
 #[cfg(feature = "atelier")]
 pub mod glyph;
 #[cfg(feature = "atelier")]

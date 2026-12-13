@@ -5,7 +5,7 @@
   import { scale } from 'svelte/transition'
   import { scrabblePoints, ASSEMBLY_GAP_MM } from './config.js'
 
-  let { grid, mode, font, letterPct, cellMm, children } = $props()
+  let { grid, mode, font, letterPct, cellMm, board = null, children } = $props()
 
   let boxW = $state(600)
   let boxH = $state(460)
@@ -17,7 +17,13 @@
     const pitchMm = cellMm + ASSEMBLY_GAP_MM
     const wMm = grid.cols * pitchMm - ASSEMBLY_GAP_MM
     const hMm = grid.rows * pitchMm - ASSEMBLY_GAP_MM
-    const k = Math.max(0.5, Math.min((boxW - 48) / wMm, (boxH - 48) / hMm, 4))
+    // With a frame, the whole backing board is shown and the grid is centred on it.
+    const bw = board?.w ?? wMm
+    const bh = board?.h ?? hMm
+    const rim = board ? 36 : 0
+    const k = Math.max(0.3, Math.min((boxW - 48 - rim) / bw, (boxH - 48 - rim) / bh, 4))
+    const ox = ((bw - wMm) / 2) * k
+    const oy = ((bh - hMm) / 2) * k
     const seen = new Map()
     const cells = [...grid.cells].sort((a, b) => a.row - b.row || a.col - b.col)
     const tiles = cells.map((c, i) => {
@@ -27,13 +33,13 @@
       return {
         key: `${f}#${n}`,
         ch: c.ch,
-        x: c.col * pitchMm * k,
-        y: c.row * pitchMm * k,
+        x: ox + c.col * pitchMm * k,
+        y: oy + c.row * pitchMm * k,
         pts: mode === 'scrabble' ? scrabblePoints(c.ch) : null,
         delay: i * 15,
       }
     })
-    return { tiles, w: wMm * k, h: hMm * k, cell: cellMm * k }
+    return { tiles, w: bw * k, h: bh * k, cell: cellMm * k }
   })
 </script>
 
@@ -41,6 +47,7 @@
   {#if layout}
     <div
       class="board"
+      class:framed={!!board}
       style="width: {layout.w}px; height: {layout.h}px; --cell: {layout.cell}px; --letter: {(layout.cell * letterPct) / 100 * font.boost}px; --family: {font.family}; --weight: {font.weight}"
       role="img"
       aria-label={`Aperçu de la grille : ${grid.cells.length} lettres en bois`}
@@ -78,6 +85,18 @@
   .board {
     position: relative;
     transition: width 0.35s ease, height 0.35s ease;
+  }
+  .board.framed {
+    box-sizing: content-box;
+    border: 18px solid #3a2a1c;
+    border-image: linear-gradient(135deg, #5a4330, #2e2117 60%, #4a3626) 1;
+    background:
+      radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.5), transparent 60%),
+      #f4efe4;
+    box-shadow:
+      inset 0 0 0 1px rgba(0, 0, 0, 0.08),
+      inset 0 4px 10px rgba(0, 0, 0, 0.18),
+      0 18px 40px rgba(40, 30, 20, 0.28);
   }
   .tile {
     position: absolute;

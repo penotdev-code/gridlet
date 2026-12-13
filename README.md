@@ -7,7 +7,8 @@ d'un gabarit papier imprimé à l'échelle 1:1.
 
 - **Front** : Svelte 5 + Vite. Configurateur en 3 étapes (Mots, Style,
   Gravure) avec aperçu animé des tuiles en bois : mode *Lettre seule* ou
-  *Scrabble* (points gravés), 4 polices, taille des lettres, cases S/M/L.
+  *Scrabble* (points gravés), 4 polices, taille des lettres. Deux offres :
+  lettres seules (cases S/M/L) ou cadre standard prêt à accrocher.
 - **Moteur** : crate Rust partagée. En **WebAssembly** (Web Worker du
   navigateur), elle ne fait que calculer les grilles. En **natif** (outil
   `gridlet`, futur serveur / Raspberry Pi), elle produit aussi les fichiers
@@ -21,6 +22,7 @@ gridlet/
 │       ├── lib.rs       # Point d'entrée WASM (generate_grid)
 │       ├── generate.rs  # Génération des grilles + tri esthétique
 │       ├── glyph.rs     # Lettres converties en tracés (mm), points Scrabble
+│       ├── frame.rs     # Formats de cadres standards, taille des cases
 │       ├── pieces.rs    # Tuiles + rangement sur le moins de plaques possible
 │       ├── template.rs  # Gabarit de collage PDF A4 à l'échelle 1:1
 │       └── bin/gridlet.rs  # Outil en ligne de commande
@@ -79,6 +81,11 @@ cargo run --release --bin gridlet -- --mots "Paul,Camille:v,Arthur" \
   --mode scrabble --police elegante --case 20 --lettre 56 --titre "Famille Martin"
 cargo run --release --bin gridlet -- --aide   # toutes les options
 ```
+
+Pour l'offre « cadre prêt à accrocher », `--cadre 30x40` (formats 30x30, 30x40,
+40x40, 40x50, 50x50, 50x70) calcule la taille des cases qui remplit le fond du
+cadre, avec une marge, et le gabarit couvre alors tout le fond, avec la grille centrée.
+La même règle est dans `engine/src/frame.rs` et `web/src/lib/config.js`.
 
 Le dossier `./atelier` (option `--dossier`) reçoit :
 
