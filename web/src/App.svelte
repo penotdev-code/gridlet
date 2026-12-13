@@ -591,6 +591,10 @@
     .controls {
       max-width: none;
     }
+    /* On a phone, the preview comes first, then the three blocks under it. */
+    main:has(.controls.one) .preview {
+      order: -1;
+    }
     .controls.one {
       position: static;
       max-height: none;
