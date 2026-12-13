@@ -66,6 +66,17 @@ npm run build    # → web/dist/
 npm run preview
 ```
 
+## Image Docker (serveur maison)
+
+```bash
+docker build -t gridlet .
+docker run -p 8081:80 gridlet   # http://localhost:8081
+```
+
+L'image compile le moteur en WASM, construit le front servi à la racine (`/`)
+et le sert avec nginx (`deploy/nginx.conf`, type `application/wasm`). Elle se
+construit aussi bien en arm64 (Raspberry Pi 5, Dokploy) qu'en x86_64.
+
 ## Tester le moteur (Rust)
 
 ```bash
