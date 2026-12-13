@@ -145,6 +145,25 @@ pub fn tile_engraving(face: &ttf_parser::Face, ch: &str, x: f64, y: f64, opts: &
     segs
 }
 
+pub fn rounded_square_segs(x: f64, y: f64, s: f64, r: f64) -> Vec<Seg> {
+    // Quarter circles as cubic Béziers (k = 0.5523).
+    let r = r.clamp(0.0, s / 2.0);
+    let k = 0.552_284_75 * r;
+    let (x1, y1) = (x + s, y + s);
+    vec![
+        Seg::Move(x + r, y),
+        Seg::Line(x1 - r, y),
+        Seg::Cubic(x1 - r + k, y, x1, y + r - k, x1, y + r),
+        Seg::Line(x1, y1 - r),
+        Seg::Cubic(x1, y1 - r + k, x1 - r + k, y1, x1 - r, y1),
+        Seg::Line(x + r, y1),
+        Seg::Cubic(x + r - k, y1, x, y1 - r + k, x, y1 - r),
+        Seg::Line(x, y + r),
+        Seg::Cubic(x, y + r - k, x + r - k, y, x + r, y),
+        Seg::Close,
+    ]
+}
+
 /// Rounded square outline as SVG path data.
 fn rounded_square(x: f64, y: f64, s: f64, r: f64) -> String {
     let r = r.clamp(0.0, s / 2.0);
@@ -174,8 +193,14 @@ width=\"{w}mm\" height=\"{h}mm\" viewBox=\"0 0 {w} {h}\"><title>{title}</title>{
     )
 }
 
-/// Lay the grid's tiles out on laser sheets.
-pub fn workshop(grid: &GridOut, tile: &TileOptions, sheet: &SheetOptions) -> Result<Workshop, String> {
+/// Where each tile goes on the laser sheets: for each sheet, the tiles with
+/// the top-left corner of their square (mm, y down), and the number of tiles
+/// one sheet holds.
+pub fn placements(
+    grid: &GridOut,
+    tile: &TileOptions,
+    sheet: &SheetOptions,
+) -> Result<(Vec<Vec<(Tile, f64, f64)>>, usize), String> {
     let s = tile.cell_size;
     if s <= 0.0 {
         return Err("la taille de case doit être positive".into());
@@ -194,20 +219,40 @@ pub fn workshop(grid: &GridOut, tile: &TileOptions, sheet: &SheetOptions) -> Res
         ));
     }
     let per_sheet = cols * rows;
+    let sheets = tiles_of(grid)
+        .chunks(per_sheet)
+        .map(|chunk| {
+            chunk
+                .iter()
+                .enumerate()
+                .map(|(i, t)| {
+                    let (r, c) = (i / cols, i % cols);
+                    (t.clone(), sheet.margin + c as f64 * pitch, sheet.margin + r as f64 * pitch)
+                })
+                .collect()
+        })
+        .collect();
+    Ok((sheets, per_sheet))
+}
+
+/// Bottom of the last row of tiles on a sheet, from the sheet's top edge (mm).
+pub fn used_height(placed: &[(Tile, f64, f64)], tile: &TileOptions) -> f64 {
+    placed.iter().map(|(_, _, y)| y + tile.cell_size).fold(0.0, f64::max)
+}
+
+/// Lay the grid's tiles out on laser sheets.
+pub fn workshop(grid: &GridOut, tile: &TileOptions, sheet: &SheetOptions) -> Result<Workshop, String> {
+    let s = tile.cell_size;
+    let (layout, per_sheet) = placements(grid, tile, sheet)?;
     let face = tile.font.face();
-    let tiles = tiles_of(grid);
     let hl = f(sheet.hairline.max(0.01));
 
     let mut sheets = Vec::new();
-    for chunk in tiles.chunks(per_sheet) {
+    for chunk in &layout {
         let mut engrave = String::new();
         let mut cut = String::new();
-        let mut used_rows = 0;
-        for (i, t) in chunk.iter().enumerate() {
-            let (r, c) = (i / cols, i % cols);
-            used_rows = used_rows.max(r + 1);
-            let x = sheet.margin + c as f64 * pitch;
-            let y = sheet.margin + r as f64 * pitch;
+        for (t, x, y) in chunk {
+            let (x, y) = (*x, *y);
             let segs = tile_engraving(&face, &t.ch, x, y, tile);
             if !segs.is_empty() {
                 engrave.push_str(&format!("<path d=\"{}\"/>", to_svg_path(&segs)));
@@ -227,13 +272,13 @@ pub fn workshop(grid: &GridOut, tile: &TileOptions, sheet: &SheetOptions) -> Res
             engrave_svg: svg_doc(sheet.width, sheet.height, &format!("{title} (gravure)"), &engrave_g),
             cut_svg: svg_doc(sheet.width, sheet.height, &format!("{title} (d\u{e9}coupe)"), &cut_g),
             tiles: chunk.len(),
-            used_height: sheet.margin + used_rows as f64 * pitch - sheet.spacing,
+            used_height: used_height(chunk, tile),
         });
     }
 
     let gap = tile.assembly_gap.max(0.0);
     Ok(Workshop {
-        tile_count: tiles.len(),
+        tile_count: grid.cells.len(),
         per_sheet,
         grid_width: grid.cols as f64 * (s + gap) - gap,
         grid_height: grid.rows as f64 * (s + gap) - gap,

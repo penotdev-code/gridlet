@@ -12,11 +12,14 @@
 //!   * `glyph` letter outlines from the embedded fonts (atelier);
 //!   * `pieces` one cut tile per letter, laid out on laser sheets (atelier);
 //!   * `frame` standard frame sizes and tile fitting (atelier);
+//!   * `gcode` G-code for GRBL lasers, one file per sheet (atelier);
 //!   * `template` the printable 1:1 gluing template, as PDF (atelier).
 
 pub mod generate;
 #[cfg(feature = "atelier")]
 pub mod frame;
+#[cfg(feature = "atelier")]
+pub mod gcode;
 #[cfg(feature = "atelier")]
 pub mod glyph;
 #[cfg(feature = "atelier")]

@@ -9,6 +9,7 @@
 //! Run `gridlet --aide` for every option.
 
 use gridlet_engine::frame::{self, FRAMES};
+use gridlet_engine::gcode::{sheets_gcode, GcodeOptions};
 use gridlet_engine::glyph::FontChoice;
 use gridlet_engine::pieces::{workshop, SheetOptions, TileMode, TileOptions};
 use gridlet_engine::template::template_pdf;
@@ -49,11 +50,17 @@ Plaques
   --marge MM            bord inutilisé de la plaque (défaut 5)
   --espacement MM       matière entre deux lettres sur la plaque (défaut 1.5)
 
+G-code (GRBL, une plaque par fichier : gravure puis découpe)
+  --s-max N             valeur S pour 100 % (réglage GRBL $30, défaut 1000)
+  --gravure V,P         vitesse mm/min et puissance % de gravure (défaut 3000,35)
+  --pas MM              distance entre les lignes de gravure (défaut 0.1)
+  --decoupe V,P,N       vitesse, puissance % et passes de découpe (défaut 300,100,2)
+
 Sortie
   --dossier CHEMIN      dossier des fichiers (défaut ./atelier)
   --titre TEXTE         titre imprimé sur le gabarit (défaut : les mots)
 
-Fichiers produits : plaque-N.svg (gravure noire + découpe rouge), plaque-N-gravure.svg
+Fichiers produits : plaque-N.gcode (origine = coin avant gauche de la zone utilisée), plaque-N.svg (gravure noire + découpe rouge), plaque-N-gravure.svg
 et plaque-N-decoupe.svg (une opération par fichier, pour LaserGRBL), gabarit.pdf
 (à imprimer à 100 %) et grille.json.
 ";
@@ -225,6 +232,25 @@ fn run() -> Result<(), String> {
     let title = args.get("titre").cloned().unwrap_or_else(|| {
         words.iter().map(|w| w.text.as_str()).collect::<Vec<_>>().join(", ")
     });
+    let gd = GcodeOptions::default();
+    let triple = |key: &str, n: usize| -> Result<Option<Vec<f64>>, String> {
+        let Some(v) = args.get(key) else { return Ok(None) };
+        let parts: Result<Vec<f64>, _> = v.split(',').map(|p| p.trim().parse::<f64>()).collect();
+        match parts {
+            Ok(p) if p.len() == n => Ok(Some(p)),
+            _ => Err(format!("--{key} attend {n} nombres séparés par des virgules")),
+        }
+    };
+    let mut gopts = GcodeOptions { s_max: num(&args, "s-max", gd.s_max)?, line_step: num(&args, "pas", gd.line_step)?, ..gd };
+    if let Some(v) = triple("gravure", 2)? {
+        (gopts.engrave_speed, gopts.engrave_power) = (v[0], v[1] / 100.0);
+    }
+    if let Some(v) = triple("decoupe", 3)? {
+        (gopts.cut_speed, gopts.cut_power, gopts.cut_passes) = (v[0], v[1] / 100.0, v[2].max(1.0) as u32);
+    }
+    for (i, g) in sheets_gcode(grid, &tile, &sheet, &gopts, &title)?.iter().enumerate() {
+        write(&format!("plaque-{}.gcode", i + 1), g.as_bytes())?;
+    }
     write("gabarit.pdf", &template_pdf(grid, &tile, &title, board))?;
     write("grille.json", serde_json::to_string_pretty(grid).map_err(|e| e.to_string())?.as_bytes())?;
 

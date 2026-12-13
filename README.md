@@ -21,6 +21,7 @@ gridlet/
 │   └── src/
 │       ├── lib.rs       # Point d'entrée WASM (generate_grid)
 │       ├── generate.rs  # Génération des grilles + tri esthétique
+│       ├── gcode.rs     # G-code GRBL (M4), une plaque par fichier
 │       ├── glyph.rs     # Lettres converties en tracés (mm), points Scrabble
 │       ├── frame.rs     # Formats de cadres standards, taille des cases
 │       ├── pieces.rs    # Tuiles + rangement sur le moins de plaques possible
@@ -91,6 +92,7 @@ Le dossier `./atelier` (option `--dossier`) reçoit :
 
 | Fichier | Contenu |
 | --- | --- |
+| `plaque-N.gcode` | G-code GRBL : gravure (lignes aller-retour) puis découpe, origine au coin avant gauche de la zone utilisée |
 | `plaque-N.svg` | plaque complète : gravure (noir, rempli) puis découpe (rouge `#FF0000`, trait fin) |
 | `plaque-N-gravure.svg` | la gravure seule (un réglage LaserGRBL par fichier) |
 | `plaque-N-decoupe.svg` | la découpe seule, à lancer après la gravure |
