@@ -18,9 +18,9 @@
   // --- Customer choices ---------------------------------------------------
   let words = $state([makeWord('Marie'), makeWord('Thomas'), makeWord('Léa'), makeWord('Hugo'), makeWord('Emma'), makeWord('Noé')])
   let step = $state(0)
-  // One page with the three blocks side by side (default), or the step-by-step
-  // wizard with ?etapes in the address.
-  const onePage = !new URLSearchParams(location.search).has('etapes')
+  // Step-by-step wizard (default), or the three blocks on one page with
+  // ?une-page in the address (variant kept for comparison).
+  const onePage = new URLSearchParams(location.search).has('une-page')
   let controlsEl = $state()
   function goTo(i) {
     if (!onePage) return (step = i)
