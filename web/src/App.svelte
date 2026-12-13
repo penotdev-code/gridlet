@@ -18,6 +18,14 @@
   // --- Customer choices ---------------------------------------------------
   let words = $state([makeWord('Marie'), makeWord('Thomas'), makeWord('Léa'), makeWord('Hugo'), makeWord('Emma'), makeWord('Noé')])
   let step = $state(0)
+  // One page with the three blocks side by side (default), or the step-by-step
+  // wizard with ?etapes in the address.
+  const onePage = !new URLSearchParams(location.search).has('etapes')
+  let controlsEl = $state()
+  function goTo(i) {
+    if (!onePage) return (step = i)
+    controlsEl?.querySelector(`#bloc-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
   let mode = $state('simple')
   let fontKey = $state('moderne')
   let letterPct = $state(56)
@@ -124,8 +132,8 @@
     </div>
     <nav aria-label="Étapes">
       {#each STEPS as label, i}
-        <button class="step" class:on={step === i} class:done={step > i} aria-current={step === i ? 'step' : undefined} onclick={() => (step = i)}>
-          <span class="dot">{step > i ? '✓' : i + 1}</span>{label}
+        <button class="step" class:on={!onePage && step === i} class:done={!onePage && step > i} aria-current={!onePage && step === i ? 'step' : undefined} onclick={() => goTo(i)}>
+          <span class="dot">{!onePage && step > i ? '✓' : i + 1}</span>{label}
         </button>
       {/each}
     </nav>
@@ -133,7 +141,23 @@
   </header>
 
   <main>
-    <section class="controls" aria-label="Personnalisation">
+    <section class="controls" class:one={onePage} aria-label="Personnalisation" bind:this={controlsEl}>
+      {#if onePage}
+        <div id="bloc-0" class="bloc"><WordsStep {words} onadd={addWords} onremove={removeWord} oncycle={cycleWord} /></div>
+        <div id="bloc-1" class="bloc"><StyleStep {mode} font={fontKey} onmode={(v) => (mode = v)} onfont={(v) => (fontKey = v)} /></div>
+        <div id="bloc-2" class="bloc"><FormatStep
+              {offer}
+              size={sizeKey}
+              {frame}
+              {fits}
+              {suggested}
+              {letterPct}
+              onoffer={(v) => (offer = v)}
+              onsize={(v) => (sizeKey = v)}
+              onframe={(v) => (frameKey = v)}
+              onletter={(v) => (letterPct = v)}
+            /></div>
+      {:else}
       {#key step}
         <div in:fly={{ x: 24, duration: 250 }}>
           {#if step === 0}
@@ -164,6 +188,7 @@
           <button class="next" onclick={order}>Valider ma grille</button>
         {/if}
       </div>
+      {/if}
     </section>
 
     <section class="preview" aria-label="Aperçu">
@@ -334,6 +359,18 @@
     flex-direction: column;
     gap: 16px;
   }
+  .controls.one {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 110px);
+    overflow-y: auto;
+    padding-right: 6px;
+    scroll-behavior: smooth;
+    scrollbar-width: thin;
+  }
+  .bloc {
+    scroll-margin-top: 4px;
+  }
   .nav {
     display: flex;
     gap: 8px;
@@ -462,6 +499,8 @@
   }
 
   .summary {
+    position: sticky;
+    top: 16px;
     flex: 1 1 260px;
     max-width: 320px;
     min-width: 0;
@@ -551,6 +590,12 @@
     }
     .controls {
       max-width: none;
+    }
+    .controls.one {
+      position: static;
+      max-height: none;
+      overflow: visible;
+      padding-right: 0;
     }
     .panel {
       min-height: 420px;
