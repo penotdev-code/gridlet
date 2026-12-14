@@ -3,14 +3,15 @@
   // S/M/L) or a ready-to-hang standard frame, where the tile size is computed
   // so the grid fills the backing board. Plus the letter height.
   import Choice from './Choice.svelte'
-  import { SIZES, OFFERS, FRAMES, MATERIAL, TILE_MIN, TILE_MAX, BACKGROUNDS, GAP_MIN, GAP_MAX } from './config.js'
+  import { SIZES, sizeRange, OFFERS, FRAMES, MATERIAL, TILE_MIN, TILE_MAX, BACKGROUNDS, GAP_MIN, GAP_MAX } from './config.js'
 
   let {
     offer, tileMm, frame, fits, suggested, frameTile, maxTile, bg, letterPct,
     onoffer, ontile, onframe, onframetile, onbg, onletter, frameGap, ongap,
   } = $props()
 
-  const preset = $derived(SIZES.find((s) => s.mm === tileMm)?.value ?? null)
+  const range = $derived(sizeRange(tileMm))
+  const span = TILE_MAX - TILE_MIN + 1
   const mm = (v) => String(v).replace('.', ',') + ' mm'
 
   const frameOptions = $derived(
@@ -45,21 +46,29 @@
   </Choice>
 
   {#if offer === 'lettres'}
-    <Choice label="Tailles courantes" options={SIZES} value={preset} onchange={(v) => ontile(SIZES.find((s) => s.value === v).mm)} columns={3}>
-      {#snippet children(o)}
-        <span class="size">
-          <strong>{o.value}</strong>
-          <small>{o.hint}</small>
-        </span>
-      {/snippet}
-    </Choice>
     <div class="slider">
       <div class="row">
         <label for="taille-tuiles">Taille des tuiles</label>
-        <output for="taille-tuiles">{mm(tileMm)}</output>
+        <output for="taille-tuiles">{mm(tileMm)} · gamme {range.value}</output>
       </div>
       <input id="taille-tuiles" type="range" min={TILE_MIN} max={TILE_MAX} step="1" value={tileMm}
         oninput={(e) => ontile(Number(e.currentTarget.value))} />
+      <div class="ranges" role="radiogroup" aria-label="Gamme de taille">
+        {#each SIZES as r (r.value)}
+          <button
+            role="radio"
+            aria-checked={range.value === r.value}
+            class:on={range.value === r.value}
+            style="flex: {r.max - r.min + 1}"
+            title={`${r.label} lettres`}
+            onclick={() => ontile(r.mm)}
+          >
+            <strong>{r.value}</strong>
+            <small>{r.min}–{r.max} mm</small>
+          </button>
+        {/each}
+      </div>
+      <p class="hint">Chaque gamme a son prix : passer un palier change le tarif.</p>
     </div>
   {:else}
     <Choice label="Taille du cadre" options={frameOptions} value={frame} onchange={onframe} columns={3}>
@@ -148,6 +157,41 @@
   }
   .slider {
     margin-top: -6px;
+  }
+  .ranges {
+    display: flex;
+    gap: 3px;
+    margin-top: 6px;
+  }
+  .ranges button {
+    min-width: 0;
+    padding: 6px 4px;
+    border: none;
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    transition: background 0.2s, color 0.2s;
+  }
+  .ranges button strong {
+    font-size: 15px;
+  }
+  .ranges button small {
+    font-size: 10.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .ranges button.on {
+    background: var(--accent);
+    color: #fff;
+  }
+  .slider .hint {
+    margin: 8px 0 0;
   }
   .colors {
     border: none;

@@ -13,11 +13,20 @@ export const FONTS = [
   { value: 'manuscrite', label: 'Manuscrite', family: "'Caveat', cursive", weight: 700, boost: 1.2 },
 ]
 
+/**
+ * Price ranges of loose letters: each tile size (mm) belongs to one range.
+ * `mm` is the size picked when the customer taps the range.
+ */
 export const SIZES = [
-  { value: 'S', mm: 15, hint: 'cases 15 mm' },
-  { value: 'M', mm: 20, hint: 'cases 20 mm' },
-  { value: 'L', mm: 25, hint: 'cases 25 mm' },
+  { value: 'S', label: 'Petites', min: 12, max: 17, mm: 15 },
+  { value: 'M', label: 'Moyennes', min: 18, max: 24, mm: 20 },
+  { value: 'L', label: 'Grandes', min: 25, max: 35, mm: 28 },
 ]
+
+/** Price range (S, M or L) of a tile size. */
+export function sizeRange(mm) {
+  return SIZES.find((s) => mm <= s.max) ?? SIZES.at(-1)
+}
 
 /** Space between tiles once glued (mm), as in the gluing template. */
 export const ASSEMBLY_GAP_MM = 2

@@ -5,7 +5,7 @@
   import { fade, fly } from 'svelte/transition'
   import { generateGrid } from './engine/index.js'
   import { annotate, SORTERS } from './lib/metrics.js'
-  import { MODES, FONTS, MATERIAL, ASSEMBLY_GAP_MM, OFFERS, FRAMES, BACKGROUNDS, fitFrame, suggestFrame } from './lib/config.js'
+  import { MODES, FONTS, MATERIAL, sizeRange, ASSEMBLY_GAP_MM, OFFERS, FRAMES, BACKGROUNDS, fitFrame, suggestFrame } from './lib/config.js'
   import WordsStep from './lib/WordsStep.svelte'
   import StyleStep from './lib/StyleStep.svelte'
   import FormatStep from './lib/FormatStep.svelte'
@@ -266,7 +266,7 @@
         <dt>Grille</dt><dd>{dims ? `${cm(dims.w)} × ${cm(dims.h)} cm` : '—'}</dd>
         {#if offer === 'cadre'}<dt>Fond</dt><dd>{BACKGROUNDS.find((b) => b.value === bg).label}</dd>{/if}
         {#if offer === 'cadre'}<dt>Espacement</dt><dd>{String(frameGap).replace('.', ',')} mm</dd>{/if}
-        <dt>Tuiles</dt><dd>{String(cellMm).replace('.', ',')} mm</dd>
+        <dt>Tuiles</dt><dd>{String(cellMm).replace('.', ',')} mm{offer === 'lettres' ? ` · gamme ${sizeRange(cellMm).value}` : ''}</dd>
         <dt>Matière</dt><dd>{MATERIAL}</dd>
         <dt>Mode</dt><dd>{MODES.find((m) => m.value === mode).label}</dd>
         <dt>Police</dt><dd>{font.label}</dd>
