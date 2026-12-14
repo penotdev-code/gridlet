@@ -3,9 +3,15 @@
   // S/M/L) or a ready-to-hang standard frame, where the tile size is computed
   // so the grid fills the backing board. Plus the letter height.
   import Choice from './Choice.svelte'
-  import { SIZES, OFFERS, FRAMES, MATERIAL } from './config.js'
+  import { SIZES, OFFERS, FRAMES, MATERIAL, TILE_MIN, TILE_MAX, BACKGROUNDS } from './config.js'
 
-  let { offer, size, frame, fits, suggested, letterPct, onoffer, onsize, onframe, onletter } = $props()
+  let {
+    offer, tileMm, frame, fits, suggested, frameTile, maxTile, bg, letterPct,
+    onoffer, ontile, onframe, onframetile, onbg, onletter,
+  } = $props()
+
+  const preset = $derived(SIZES.find((s) => s.mm === tileMm)?.value ?? null)
+  const mm = (v) => String(v).replace('.', ',') + ' mm'
 
   const frameOptions = $derived(
     FRAMES.map((f) => ({ ...f, fit: fits[f.value], disabled: !fits[f.value] }))
@@ -39,7 +45,7 @@
   </Choice>
 
   {#if offer === 'lettres'}
-    <Choice label="Taille des cases" options={SIZES} value={size} onchange={onsize} columns={3}>
+    <Choice label="Taille des tuiles" options={SIZES} value={preset} onchange={(v) => ontile(SIZES.find((s) => s.value === v).mm)} columns={3}>
       {#snippet children(o)}
         <span class="size">
           <strong>{o.value}</strong>
@@ -47,6 +53,14 @@
         </span>
       {/snippet}
     </Choice>
+    <div class="slider">
+      <div class="row">
+        <label for="taille-tuiles">Sur mesure</label>
+        <output for="taille-tuiles">{mm(tileMm)}</output>
+      </div>
+      <input id="taille-tuiles" type="range" min={TILE_MIN} max={TILE_MAX} step="1" value={tileMm}
+        oninput={(e) => ontile(Number(e.currentTarget.value))} />
+    </div>
   {:else}
     <Choice label="Taille du cadre" options={frameOptions} value={frame} onchange={onframe} columns={3}>
       {#snippet children(o)}
@@ -57,7 +71,28 @@
         </span>
       {/snippet}
     </Choice>
-    <p class="hint">Formats standards en cm, avec la taille des cases. Les lettres sont agrandies pour remplir le cadre.</p>
+    <p class="hint">Formats standards en cm, avec la plus grande taille de tuile possible.</p>
+    {#if maxTile}
+      <div class="slider">
+        <div class="row">
+          <label for="taille-tuiles-cadre">Taille des tuiles</label>
+          <output for="taille-tuiles-cadre">{frameTile == null ? `${mm(maxTile)} (remplit le cadre)` : mm(Math.min(frameTile, maxTile))}</output>
+        </div>
+        <input id="taille-tuiles-cadre" type="range" min={TILE_MIN} max={maxTile} step="0.5"
+          value={Math.min(frameTile ?? maxTile, maxTile)}
+          oninput={(e) => { const v = Number(e.currentTarget.value); onframetile(v >= maxTile ? null : v) }} />
+      </div>
+    {/if}
+    <fieldset class="colors">
+      <legend>Couleur du fond <span>(papier dessin)</span></legend>
+      <div class="swatches" role="radiogroup" aria-label="Couleur du fond">
+        {#each BACKGROUNDS as b (b.value)}
+          <button role="radio" aria-checked={bg === b.value} aria-label={b.label} title={b.label}
+            class:on={bg === b.value} style="--c: {b.color}" onclick={() => onbg(b.value)}></button>
+        {/each}
+      </div>
+      <p class="hint">{BACKGROUNDS.find((b) => b.value === bg)?.label}</p>
+    </fieldset>
   {/if}
 
   <div>
@@ -102,6 +137,51 @@
     margin: -10px 0 0;
     font-size: 12px;
     color: var(--muted);
+  }
+  .slider {
+    margin-top: -6px;
+  }
+  .colors {
+    border: none;
+    margin: 0;
+    padding: 0;
+  }
+  .colors legend {
+    padding: 0;
+    margin-bottom: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .colors legend span {
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 400;
+  }
+  .swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .swatches button {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid var(--surface);
+    background: var(--c);
+    box-shadow: 0 0 0 1px var(--line-strong);
+    transition: transform 0.12s, box-shadow 0.15s;
+  }
+  .swatches button:hover {
+    transform: scale(1.08);
+  }
+  .swatches button.on {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  .colors .hint {
+    margin: 8px 0 0;
   }
   .row {
     display: flex;

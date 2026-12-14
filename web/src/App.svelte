@@ -5,7 +5,7 @@
   import { fade, fly } from 'svelte/transition'
   import { generateGrid } from './engine/index.js'
   import { annotate, SORTERS } from './lib/metrics.js'
-  import { MODES, FONTS, SIZES, MATERIAL, ASSEMBLY_GAP_MM, OFFERS, FRAMES, fitFrame, suggestFrame } from './lib/config.js'
+  import { MODES, FONTS, MATERIAL, ASSEMBLY_GAP_MM, OFFERS, FRAMES, BACKGROUNDS, fitFrame, suggestFrame } from './lib/config.js'
   import WordsStep from './lib/WordsStep.svelte'
   import StyleStep from './lib/StyleStep.svelte'
   import FormatStep from './lib/FormatStep.svelte'
@@ -29,13 +29,15 @@
   let mode = $state('simple')
   let fontKey = $state('moderne')
   let letterPct = $state(56)
-  let sizeKey = $state('M')
+  let tileMm = $state(20)
+  // Frame offer: tile size chosen by the customer, null = as big as the frame allows.
+  let frameTile = $state(null)
+  let bg = $state('ivoire')
   let offer = $state('lettres')
   // Frame picked by the customer; null = the suggested one for the layout.
   let frameKey = $state(null)
 
   const font = $derived(FONTS.find((f) => f.value === fontKey))
-  const size = $derived(SIZES.find((s) => s.value === sizeKey))
 
   // --- Grid search ----------------------------------------------------------
   let grids = $state([])
@@ -107,7 +109,8 @@
   const suggested = $derived(grid ? suggestFrame(grid.cols, grid.rows) : null)
   const frame = $derived(frameKey && fits[frameKey] ? frameKey : suggested)
   const frameFit = $derived(offer === 'cadre' && frame ? fits[frame] : null)
-  const cellMm = $derived(frameFit ? frameFit.cell : size.mm)
+  const cellMm = $derived(frameFit ? Math.min(frameTile ?? frameFit.cell, frameFit.cell) : tileMm)
+  const bgColor = $derived(BACKGROUNDS.find((b) => b.value === bg).color)
   const noFrame = $derived(offer === 'cadre' && !!grid && !frame)
   const placed = $derived(grid?.words ?? 0)
   const incomplete = $derived(!!grid && placed < words.length)
@@ -147,14 +150,19 @@
         <div id="bloc-1" class="bloc"><StyleStep {mode} font={fontKey} onmode={(v) => (mode = v)} onfont={(v) => (fontKey = v)} /></div>
         <div id="bloc-2" class="bloc"><FormatStep
               {offer}
-              size={sizeKey}
+              {tileMm}
               {frame}
               {fits}
               {suggested}
+              {frameTile}
+              maxTile={frameFit?.cell}
+              {bg}
               {letterPct}
               onoffer={(v) => (offer = v)}
-              onsize={(v) => (sizeKey = v)}
+              ontile={(v) => (tileMm = v)}
               onframe={(v) => (frameKey = v)}
+              onframetile={(v) => (frameTile = v)}
+              onbg={(v) => (bg = v)}
               onletter={(v) => (letterPct = v)}
             /></div>
       {:else}
@@ -167,14 +175,19 @@
           {:else}
             <FormatStep
               {offer}
-              size={sizeKey}
+              {tileMm}
               {frame}
               {fits}
               {suggested}
+              {frameTile}
+              maxTile={frameFit?.cell}
+              {bg}
               {letterPct}
               onoffer={(v) => (offer = v)}
-              onsize={(v) => (sizeKey = v)}
+              ontile={(v) => (tileMm = v)}
               onframe={(v) => (frameKey = v)}
+              onframetile={(v) => (frameTile = v)}
+              onbg={(v) => (bg = v)}
               onletter={(v) => (letterPct = v)}
             />
           {/if}
@@ -205,7 +218,7 @@
             Une autre disposition
           </button>
         </div>
-        <TilePreview {grid} {mode} {font} {letterPct} {cellMm} board={frameFit}>
+        <TilePreview {grid} {mode} {font} {letterPct} {cellMm} board={frameFit} {bgColor}>
           <p class="empty">
             {#if error}{error}
             {:else if words.length === 0}Ajoutez vos premiers mots pour voir la grille apparaître.
@@ -242,7 +255,8 @@
           <dt>Cadre</dt><dd>{frameFit ? `${frameFit.w / 10} × ${frameFit.h / 10} cm` : '—'}</dd>
         {/if}
         <dt>Grille</dt><dd>{dims ? `${cm(dims.w)} × ${cm(dims.h)} cm` : '—'}</dd>
-        <dt>Cases</dt><dd>{String(cellMm).replace('.', ',')} mm</dd>
+        {#if offer === 'cadre'}<dt>Fond</dt><dd>{BACKGROUNDS.find((b) => b.value === bg).label}</dd>{/if}
+        <dt>Tuiles</dt><dd>{String(cellMm).replace('.', ',')} mm</dd>
         <dt>Matière</dt><dd>{MATERIAL}</dd>
         <dt>Mode</dt><dd>{MODES.find((m) => m.value === mode).label}</dd>
         <dt>Police</dt><dd>{font.label}</dd>

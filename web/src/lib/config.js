@@ -85,3 +85,22 @@ export function suggestFrame(cols, rows) {
   const ok = FRAMES.filter((f) => fitFrame(f, cols, rows))
   return (ok.find((f) => fitFrame(f, cols, rows).cell >= CELL_COMFORT) ?? ok.at(-1))?.value ?? null
 }
+
+/** Tile size range offered (mm). Mirrors CELL_MIN / CELL_MAX in engine/src/frame.rs. */
+export const TILE_MIN = 12
+export const TILE_MAX = 35
+
+/**
+ * Backing paper for the frame (Canson-type drawing paper, bought by the
+ * workshop). Colours are approximate, for the preview.
+ */
+export const BACKGROUNDS = [
+  { value: 'blanc', label: 'Blanc', color: '#f7f6f2' },
+  { value: 'ivoire', label: 'Ivoire', color: '#efe6d2' },
+  { value: 'sable', label: 'Sable', color: '#dcc9a6' },
+  { value: 'gris-perle', label: 'Gris perle', color: '#c9cbc8' },
+  { value: 'ardoise', label: 'Ardoise', color: '#5b6166' },
+  { value: 'bleu-nuit', label: 'Bleu nuit', color: '#23324a' },
+  { value: 'vert-sapin', label: 'Vert sapin', color: '#2f4a3c' },
+  { value: 'noir', label: 'Noir', color: '#1d1d1d' },
+]

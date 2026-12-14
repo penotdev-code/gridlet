@@ -41,7 +41,7 @@ Lettres (mm)
 Cadre (offre « prêt à accrocher »)
   --cadre FORMAT        format du cadre en cm : 30x30, 30x40, 40x40, 40x50, 50x50
                         ou 50x70. La taille des cases est alors calculée pour
-                        remplir le fond (--case est ignoré) et le gabarit couvre
+                        remplir le fond (--case peut la réduire) et le gabarit couvre
                         tout le fond du cadre, grille centrée.
 
 Plaques
@@ -195,7 +195,11 @@ fn run() -> Result<(), String> {
             let fit = frame::fit(fr, grid.cols, grid.rows, tile.assembly_gap).ok_or_else(|| {
                 format!("la grille ({} x {} cases) ne tient pas dans un cadre {} cm", grid.cols, grid.rows, fr.name)
             })?;
-            tile.cell_size = fit.cell;
+            // --case choisit une taille plus petite que le maximum du cadre.
+            tile.cell_size = match args.get("case") {
+                Some(_) => num(&args, "case", fit.cell)?.min(fit.cell),
+                None => fit.cell,
+            };
             Some((fit.board_w, fit.board_h))
         }
     };

@@ -5,7 +5,7 @@
   import { scale } from 'svelte/transition'
   import { scrabblePoints, ASSEMBLY_GAP_MM } from './config.js'
 
-  let { grid, mode, font, letterPct, cellMm, board = null, children } = $props()
+  let { grid, mode, font, letterPct, cellMm, board = null, bgColor = '#f4efe4', children } = $props()
 
   let boxW = $state(600)
   let boxH = $state(460)
@@ -48,6 +48,7 @@
     <div
       class="board"
       class:framed={!!board}
+      style:--paper={bgColor}
       style="width: {layout.w}px; height: {layout.h}px; --cell: {layout.cell}px; --letter: {(layout.cell * letterPct) / 100 * font.boost}px; --family: {font.family}; --weight: {font.weight}"
       role="img"
       aria-label={`Aperçu de la grille : ${grid.cells.length} lettres en bois`}
@@ -91,8 +92,9 @@
     border: 18px solid #3a2a1c;
     border-image: linear-gradient(135deg, #5a4330, #2e2117 60%, #4a3626) 1;
     background:
-      radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.5), transparent 60%),
-      #f4efe4;
+      radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.28), transparent 60%),
+      var(--paper);
+    transition: background-color 0.3s;
     box-shadow:
       inset 0 0 0 1px rgba(0, 0, 0, 0.08),
       inset 0 4px 10px rgba(0, 0, 0, 0.18),
