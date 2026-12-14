@@ -76,7 +76,7 @@
       <div class="slider">
         <div class="row">
           <label for="taille-tuiles-cadre">Taille des tuiles</label>
-          <output for="taille-tuiles-cadre">{frameTile == null ? `${mm(maxTile)} (remplit le cadre)` : mm(Math.min(frameTile, maxTile))}</output>
+          <output for="taille-tuiles-cadre">{frameTile == null ? `${mm(maxTile)} · max` : mm(Math.min(frameTile, maxTile))}</output>
         </div>
         <input id="taille-tuiles-cadre" type="range" min={TILE_MIN} max={maxTile} step="0.5"
           value={Math.min(frameTile ?? maxTile, maxTile)}

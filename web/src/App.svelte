@@ -95,7 +95,7 @@
     ))
 
   // --- Derived display --------------------------------------------------------
-  const STEPS = ['Mots', 'Style', 'Format']
+  const STEPS = ['Mots', 'Personnalisation']
   const cm = (mm) => (mm / 10).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
   const dims = $derived.by(() => {
     if (!grid) return null
@@ -170,9 +170,9 @@
         <div in:fly={{ x: 24, duration: 250 }}>
           {#if step === 0}
             <WordsStep {words} onadd={addWords} onremove={removeWord} oncycle={cycleWord} />
-          {:else if step === 1}
-            <StyleStep {mode} font={fontKey} onmode={(v) => (mode = v)} onfont={(v) => (fontKey = v)} />
           {:else}
+            <div class="stack">
+              <StyleStep {mode} font={fontKey} onmode={(v) => (mode = v)} onfont={(v) => (fontKey = v)} />
             <FormatStep
               {offer}
               {tileMm}
@@ -190,12 +190,13 @@
               onbg={(v) => (bg = v)}
               onletter={(v) => (letterPct = v)}
             />
+            </div>
           {/if}
         </div>
       {/key}
       <div class="nav">
         <button class="ghost" onclick={() => (step = Math.max(0, step - 1))} disabled={step === 0}>← Retour</button>
-        {#if step < 2}
+        {#if step < STEPS.length - 1}
           <button class="next" onclick={() => (step += 1)}>Étape suivante →</button>
         {:else}
           <button class="next" onclick={order}>Valider ma grille</button>
@@ -385,6 +386,11 @@
   .bloc {
     scroll-margin-top: 4px;
   }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
   .nav {
     display: flex;
     gap: 8px;
@@ -416,6 +422,8 @@
   }
 
   .preview {
+    position: sticky;
+    top: 16px;
     flex: 999 1 520px;
     min-width: 0;
     display: flex;
@@ -604,6 +612,10 @@
     }
     .controls {
       max-width: none;
+    }
+    .preview,
+    .summary {
+      position: static;
     }
     /* On a phone, the preview comes first, then the three blocks under it. */
     main:has(.controls.one) .preview {
