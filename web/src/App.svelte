@@ -33,6 +33,8 @@
   // Frame offer: tile size chosen by the customer, null = as big as the frame allows.
   let frameTile = $state(null)
   let bg = $state('ivoire')
+  // Space between glued tiles (mm): fixed for loose letters, chosen for frames.
+  let frameGap = $state(ASSEMBLY_GAP_MM)
   let offer = $state('lettres')
   // Frame picked by the customer; null = the suggested one for the layout.
   let frameKey = $state(null)
@@ -99,17 +101,18 @@
   const cm = (mm) => (mm / 10).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
   const dims = $derived.by(() => {
     if (!grid) return null
-    const p = cellMm + ASSEMBLY_GAP_MM
-    return { w: grid.cols * p - ASSEMBLY_GAP_MM, h: grid.rows * p - ASSEMBLY_GAP_MM }
+    const p = cellMm + gapMm
+    return { w: grid.cols * p - gapMm, h: grid.rows * p - gapMm }
   })
   // Frame offer: which sizes fit this layout, and the tile size in each.
   const fits = $derived(
-    Object.fromEntries(FRAMES.map((f) => [f.value, grid ? fitFrame(f, grid.cols, grid.rows) : null]))
+    Object.fromEntries(FRAMES.map((f) => [f.value, grid ? fitFrame(f, grid.cols, grid.rows, frameGap) : null]))
   )
-  const suggested = $derived(grid ? suggestFrame(grid.cols, grid.rows) : null)
+  const suggested = $derived(grid ? suggestFrame(grid.cols, grid.rows, frameGap) : null)
   const frame = $derived(frameKey && fits[frameKey] ? frameKey : suggested)
   const frameFit = $derived(offer === 'cadre' && frame ? fits[frame] : null)
   const cellMm = $derived(frameFit ? Math.min(frameTile ?? frameFit.cell, frameFit.cell) : tileMm)
+  const gapMm = $derived(offer === 'cadre' ? frameGap : ASSEMBLY_GAP_MM)
   const bgColor = $derived(BACKGROUNDS.find((b) => b.value === bg).color)
   const noFrame = $derived(offer === 'cadre' && !!grid && !frame)
   const placed = $derived(grid?.words ?? 0)
@@ -163,6 +166,8 @@
               onframe={(v) => (frameKey = v)}
               onframetile={(v) => (frameTile = v)}
               onbg={(v) => (bg = v)}
+              {frameGap}
+              ongap={(v) => (frameGap = v)}
               onletter={(v) => (letterPct = v)}
             /></div>
       {:else}
@@ -188,6 +193,8 @@
               onframe={(v) => (frameKey = v)}
               onframetile={(v) => (frameTile = v)}
               onbg={(v) => (bg = v)}
+              {frameGap}
+              ongap={(v) => (frameGap = v)}
               onletter={(v) => (letterPct = v)}
             />
             </div>
@@ -220,7 +227,7 @@
             Une autre disposition
           </button>
         </div>
-        <TilePreview {grid} {mode} {font} {letterPct} {cellMm} board={frameFit} {bgColor}>
+        <TilePreview {grid} {mode} {font} {letterPct} {cellMm} board={frameFit} {bgColor} {gapMm}>
           <p class="empty">
             {#if error}{error}
             {:else if words.length === 0}Ajoutez vos premiers mots pour voir la grille apparaître.
@@ -258,6 +265,7 @@
         {/if}
         <dt>Grille</dt><dd>{dims ? `${cm(dims.w)} × ${cm(dims.h)} cm` : '—'}</dd>
         {#if offer === 'cadre'}<dt>Fond</dt><dd>{BACKGROUNDS.find((b) => b.value === bg).label}</dd>{/if}
+        {#if offer === 'cadre'}<dt>Espacement</dt><dd>{String(frameGap).replace('.', ',')} mm</dd>{/if}
         <dt>Tuiles</dt><dd>{String(cellMm).replace('.', ',')} mm</dd>
         <dt>Matière</dt><dd>{MATERIAL}</dd>
         <dt>Mode</dt><dd>{MODES.find((m) => m.value === mode).label}</dd>

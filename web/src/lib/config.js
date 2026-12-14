@@ -21,6 +21,9 @@ export const SIZES = [
 
 /** Space between tiles once glued (mm), as in the gluing template. */
 export const ASSEMBLY_GAP_MM = 2
+/** Range offered for the space between tiles in a frame (mm). */
+export const GAP_MIN = 0
+export const GAP_MAX = 10
 
 export const MATERIAL = 'MDF 3 mm, couleur bois'
 
@@ -81,9 +84,9 @@ export function fitFrame(frame, cols, rows, gap = ASSEMBLY_GAP_MM) {
 }
 
 /** The frame we suggest: the smallest with comfortable tiles, else the biggest that fits. */
-export function suggestFrame(cols, rows) {
-  const ok = FRAMES.filter((f) => fitFrame(f, cols, rows))
-  return (ok.find((f) => fitFrame(f, cols, rows).cell >= CELL_COMFORT) ?? ok.at(-1))?.value ?? null
+export function suggestFrame(cols, rows, gap = ASSEMBLY_GAP_MM) {
+  const ok = FRAMES.filter((f) => fitFrame(f, cols, rows, gap))
+  return (ok.find((f) => fitFrame(f, cols, rows, gap).cell >= CELL_COMFORT) ?? ok.at(-1))?.value ?? null
 }
 
 /** Tile size range offered (mm). Mirrors CELL_MIN / CELL_MAX in engine/src/frame.rs. */

@@ -5,7 +5,7 @@
   import { scale } from 'svelte/transition'
   import { scrabblePoints, ASSEMBLY_GAP_MM } from './config.js'
 
-  let { grid, mode, font, letterPct, cellMm, board = null, bgColor = '#f4efe4', children } = $props()
+  let { grid, mode, font, letterPct, cellMm, board = null, bgColor = '#f4efe4', gapMm = ASSEMBLY_GAP_MM, children } = $props()
 
   let boxW = $state(600)
   let boxH = $state(460)
@@ -14,9 +14,9 @@
 
   const layout = $derived.by(() => {
     if (!grid) return null
-    const pitchMm = cellMm + ASSEMBLY_GAP_MM
-    const wMm = grid.cols * pitchMm - ASSEMBLY_GAP_MM
-    const hMm = grid.rows * pitchMm - ASSEMBLY_GAP_MM
+    const pitchMm = cellMm + gapMm
+    const wMm = grid.cols * pitchMm - gapMm
+    const hMm = grid.rows * pitchMm - gapMm
     // With a frame, the whole backing board is shown and the grid is centred on it.
     const bw = board?.w ?? wMm
     const bh = board?.h ?? hMm

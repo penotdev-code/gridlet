@@ -3,11 +3,11 @@
   // S/M/L) or a ready-to-hang standard frame, where the tile size is computed
   // so the grid fills the backing board. Plus the letter height.
   import Choice from './Choice.svelte'
-  import { SIZES, OFFERS, FRAMES, MATERIAL, TILE_MIN, TILE_MAX, BACKGROUNDS } from './config.js'
+  import { SIZES, OFFERS, FRAMES, MATERIAL, TILE_MIN, TILE_MAX, BACKGROUNDS, GAP_MIN, GAP_MAX } from './config.js'
 
   let {
     offer, tileMm, frame, fits, suggested, frameTile, maxTile, bg, letterPct,
-    onoffer, ontile, onframe, onframetile, onbg, onletter,
+    onoffer, ontile, onframe, onframetile, onbg, onletter, frameGap, ongap,
   } = $props()
 
   const preset = $derived(SIZES.find((s) => s.mm === tileMm)?.value ?? null)
@@ -83,6 +83,14 @@
           oninput={(e) => { const v = Number(e.currentTarget.value); onframetile(v >= maxTile ? null : v) }} />
       </div>
     {/if}
+    <div class="slider">
+      <div class="row">
+        <label for="espace-lettres">Espace entre les lettres</label>
+        <output for="espace-lettres">{mm(frameGap)}</output>
+      </div>
+      <input id="espace-lettres" type="range" min={GAP_MIN} max={GAP_MAX} step="0.5" value={frameGap}
+        oninput={(e) => ongap(Number(e.currentTarget.value))} />
+    </div>
     <fieldset class="colors">
       <legend>Couleur du fond <span>(papier dessin)</span></legend>
       <div class="swatches" role="radiogroup" aria-label="Couleur du fond">
