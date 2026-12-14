@@ -21,6 +21,10 @@
   // Step-by-step wizard (default), or the three blocks on one page with
   // ?une-page in the address (variant kept for comparison).
   const onePage = new URLSearchParams(location.search).has('une-page')
+  // Desktop layout of the left menu, to compare: defile (column scrolls on its
+  // own), large (wider, Style and Format side by side), onglets (tabs).
+  const menu = new URLSearchParams(location.search).get('menu') ?? 'defile'
+  let sub = $state('style')
   let controlsEl = $state()
   function goTo(i) {
     if (!onePage) return (step = i)
@@ -147,7 +151,7 @@
   </header>
 
   <main>
-    <section class="controls" class:one={onePage} aria-label="Personnalisation" bind:this={controlsEl}>
+    <section class="controls" class:one={onePage} class:scroll={!onePage && menu === 'defile'} class:wide={!onePage && menu === 'large'} aria-label="Personnalisation" bind:this={controlsEl}>
       {#if onePage}
         <div id="bloc-0" class="bloc"><WordsStep {words} onadd={addWords} onremove={removeWord} oncycle={cycleWord} /></div>
         <div id="bloc-1" class="bloc"><StyleStep {mode} font={fontKey} onmode={(v) => (mode = v)} onfont={(v) => (fontKey = v)} /></div>
@@ -172,11 +176,17 @@
             /></div>
       {:else}
       {#key step}
-        <div in:fly={{ x: 24, duration: 250 }}>
+        <div class="pane" in:fly={{ x: 24, duration: 250 }}>
           {#if step === 0}
             <WordsStep {words} onadd={addWords} onremove={removeWord} oncycle={cycleWord} />
           {:else}
-            <div class="stack">
+            {#if menu === 'onglets'}
+              <div class="tabs" role="tablist">
+                <button role="tab" aria-selected={sub === 'style'} class:on={sub === 'style'} onclick={() => (sub = 'style')}>Style</button>
+                <button role="tab" aria-selected={sub === 'format'} class:on={sub === 'format'} onclick={() => (sub = 'format')}>Format</button>
+              </div>
+            {/if}
+            <div class="stack" class:tabbed={menu === 'onglets'} data-sub={sub}>
               <StyleStep {mode} font={fontKey} onmode={(v) => (mode = v)} onfont={(v) => (fontKey = v)} />
             <FormatStep
               {offer}
@@ -394,6 +404,57 @@
   }
   .bloc {
     scroll-margin-top: 4px;
+  }
+  /* Variante « défile » : la colonne garde la hauteur de l'écran, seul son
+     contenu défile, les boutons Retour / Suivant restent visibles. */
+  .controls.scroll {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 110px);
+  }
+  .controls.scroll .pane {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 6px;
+    scrollbar-width: thin;
+  }
+  /* Variante « large » : Style et Format côte à côte. */
+  .controls.wide {
+    flex-basis: 640px;
+    max-width: 680px;
+  }
+  .controls.wide .stack {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+  /* Variante « onglets ». */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 12px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .tabs button {
+    flex: 1;
+    min-height: 40px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .tabs button.on {
+    background: var(--ink);
+    color: #fff;
+  }
+  .stack.tabbed[data-sub='style'] > :global(:nth-child(2)),
+  .stack.tabbed[data-sub='format'] > :global(:nth-child(1)) {
+    display: none;
   }
   .stack {
     display: flex;
@@ -629,6 +690,13 @@
     /* On a phone, the preview comes first, then the three blocks under it. */
     main:has(.controls.one) .preview {
       order: -1;
+    }
+    .controls.scroll {
+      position: static;
+      max-height: none;
+    }
+    .controls.wide .stack {
+      grid-template-columns: 1fr;
     }
     .controls.one {
       position: static;
