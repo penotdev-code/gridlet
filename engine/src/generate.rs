@@ -65,6 +65,13 @@ pub struct GridOut {
     pub letters: i32,
     pub words: i32, // number of input words actually placed in this grid
     pub cells: Vec<CellOut>,
+    /// Separate blocks laid side by side (1 = every word crosses another).
+    #[serde(default = "one")]
+    pub islands: i32,
+}
+
+fn one() -> i32 {
+    1
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -391,6 +398,7 @@ impl<'a> Engine<'a> {
             letters: cells.len() as i32,
             words: placed_count as i32,
             cells,
+            islands: 1,
         });
 
         if self.results.len() >= MAX_GRIDS {
@@ -399,8 +407,103 @@ impl<'a> Engine<'a> {
     }
 }
 
+/// Partial grids tried as the first block, and layouts kept for the rest.
+const ISLAND_FIRSTS: usize = 6;
+const ISLAND_RESTS: usize = 3;
+/// Empty cells between two blocks laid side by side.
+const ISLAND_SPACING: i32 = 2;
+
 /// Enumerate grids for `input` (pure Rust, usable natively or from WASM).
+///
+/// When no grid links every word, the words left out are laid out on their
+/// own (recursively) and the blocks are placed side by side, so every word is
+/// always on the board.
 pub fn generate(input: GenerateInput) -> Output {
+    let mut out = generate_connected(&input);
+    let n = input.words.iter().filter(|w| !w.text.trim().is_empty()).count() as i32;
+    let complete = out.grids.iter().any(|g| g.words >= n);
+    if complete || out.grids.is_empty() {
+        return out;
+    }
+    sort_aesthetic(&mut out.grids);
+    let mut joined: Vec<GridOut> = Vec::new();
+    let mut seen = HashSet::new();
+    for first in out.grids.iter().take(ISLAND_FIRSTS) {
+        let missing: Vec<WordSpec> = input
+            .words
+            .iter()
+            .filter(|w| !w.text.trim().is_empty() && !grid_has_word(first, &w.text))
+            .cloned()
+            .collect();
+        if missing.is_empty() || missing.len() as i32 >= n {
+            continue;
+        }
+        let mut rest = generate(GenerateInput { words: missing, gap: input.gap });
+        sort_aesthetic(&mut rest.grids);
+        for second in rest.grids.iter().take(ISLAND_RESTS) {
+            let g = join_side_by_side(first, second);
+            let sig: Vec<(i32, i32, String)> = g.cells.iter().map(|c| (c.row, c.col, c.ch.clone())).collect();
+            if seen.insert(sig) {
+                joined.push(g);
+            }
+        }
+    }
+    if joined.is_empty() {
+        return out;
+    }
+    out.count = joined.len();
+    out.grids = joined;
+    out
+}
+
+/// Is `word` written in `grid`, across or down?
+fn grid_has_word(grid: &GridOut, word: &str) -> bool {
+    let w: Vec<char> = word.trim().chars().map(normalize_char).filter(|c| !c.is_whitespace()).collect();
+    if w.is_empty() {
+        return true;
+    }
+    let at: HashMap<(i32, i32), char> = grid
+        .cells
+        .iter()
+        .filter_map(|c| c.ch.chars().next().map(|ch| ((c.row, c.col), normalize_char(ch))))
+        .collect();
+    grid.cells.iter().any(|c| {
+        [(0, 1), (1, 0)].iter().any(|&(dr, dc)| {
+            w.iter().enumerate().all(|(i, ch)| at.get(&(c.row + dr * i as i32, c.col + dc * i as i32)) == Some(ch))
+        })
+    })
+}
+
+/// Two grids next to each other (or one under the other, whichever is closer
+/// to a square), centred on each other.
+fn join_side_by_side(a: &GridOut, b: &GridOut) -> GridOut {
+    let sp = ISLAND_SPACING + 1;
+    let across = (a.cols + sp + b.cols, a.rows.max(b.rows));
+    let down = (a.cols.max(b.cols), a.rows + sp + b.rows);
+    let ratio = |(w, h): (i32, i32)| w.max(h) as f64 / w.min(h).max(1) as f64;
+    let (cols, rows, ao, bo) = if ratio(across) <= ratio(down) {
+        let (w, h) = across;
+        (w, h, ((h - a.rows) / 2, 0), ((h - b.rows) / 2, a.cols + sp))
+    } else {
+        let (w, h) = down;
+        (w, h, (0, (w - a.cols) / 2), (a.rows + sp, (w - b.cols) / 2))
+    };
+    fn shift(g: &GridOut, (dr, dc): (i32, i32)) -> impl Iterator<Item = CellOut> + '_ {
+        g.cells.iter().map(move |c| CellOut { row: c.row + dr, col: c.col + dc, ..c.clone() })
+    }
+    let cells: Vec<CellOut> = shift(a, ao).chain(shift(b, bo)).collect();
+    GridOut {
+        rows,
+        cols,
+        crossings: a.crossings + b.crossings,
+        letters: cells.len() as i32,
+        words: a.words + b.words,
+        cells,
+        islands: a.islands + b.islands,
+    }
+}
+
+fn generate_connected(input: &GenerateInput) -> Output {
     let items: Vec<WordItem> = input
         .words
         .iter()
@@ -643,5 +746,31 @@ mod tests {
     fn words_field_matches_input_count() {
         let out = generate(input(&["Paul", "Camille", "Arthur"], WordDir::Both, 1));
         assert!(out.grids.iter().all(|g| g.words == 3));
+    }
+
+    #[test]
+    fn unrelated_words_become_side_by_side_blocks() {
+        // "LUX"/"LYS" share L, "BOB"/"OBI" share B and O: no letter in common
+        // between the two pairs.
+        let out = generate(GenerateInput {
+            words: ["Lux", "Lys", "Bob", "Obi"]
+                .iter()
+                .map(|t| WordSpec { text: t.to_string(), direction: WordDir::Both })
+                .collect(),
+            gap: 1,
+        });
+        assert!(!out.grids.is_empty());
+        for g in &out.grids {
+            assert_eq!(g.words, 4);
+            assert_eq!(g.islands, 2);
+            for w in ["Lux", "Lys", "Bob", "Obi"] {
+                assert!(grid_has_word(g, w), "{w}");
+            }
+            // No two cells on the same square.
+            let mut pos: Vec<(i32, i32)> = g.cells.iter().map(|c| (c.row, c.col)).collect();
+            pos.sort();
+            pos.dedup();
+            assert_eq!(pos.len(), g.cells.len());
+        }
     }
 }

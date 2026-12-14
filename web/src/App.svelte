@@ -212,6 +212,7 @@
             {#if frameFit}<span class="pill wood">Cadre {frameFit.w / 10} × {frameFit.h / 10} cm</span>
             {:else if dims}<span class="pill wood">{cm(dims.w)} × {cm(dims.h)} cm</span>{/if}
             <span class="pill">{grid ? `${placed}/${words.length} mots placés` : `${words.length} mot${words.length > 1 ? 's' : ''}`}</span>
+            {#if grid?.islands > 1}<span class="pill" title="Certains mots n'ont aucune lettre en commun : ils forment des blocs posés côte à côte.">En {grid.islands} blocs</span>{/if}
             {#if busy}<span class="pill busy" transition:fade={{ duration: 120 }}>Calcul…</span>{/if}
           </div>
           <button class="shuffle" onclick={() => (index = (index + 1) % Math.max(1, grids.length))} disabled={grids.length < 2}>
