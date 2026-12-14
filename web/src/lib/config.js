@@ -18,9 +18,9 @@ export const FONTS = [
  * `mm` is the size picked when the customer taps the range.
  */
 export const SIZES = [
-  { value: 'S', label: 'Petites', min: 12, max: 17, mm: 15 },
-  { value: 'M', label: 'Moyennes', min: 18, max: 24, mm: 20 },
-  { value: 'L', label: 'Grandes', min: 25, max: 35, mm: 28 },
+  { value: 'S', label: 'Petites', min: 12, max: 17, mm: 15, price: 1.6 },
+  { value: 'M', label: 'Moyennes', min: 18, max: 24, mm: 20, price: 2.4 },
+  { value: 'L', label: 'Grandes', min: 25, max: 35, mm: 28, price: 3.6 },
 ]
 
 /** Price range (S, M or L) of a tile size. */
@@ -60,13 +60,45 @@ export const OFFERS = [
  * Mirrors engine/src/frame.rs: keep both in step.
  */
 export const FRAMES = [
-  { value: '30x30', w: 300, h: 300 },
-  { value: '30x40', w: 300, h: 400 },
-  { value: '40x40', w: 400, h: 400 },
-  { value: '40x50', w: 400, h: 500 },
-  { value: '50x50', w: 500, h: 500 },
-  { value: '50x70', w: 500, h: 700 },
+  { value: '30x30', w: 300, h: 300, price: 23.98, parcel: 'petit' },
+  { value: '30x40', w: 300, h: 400, price: 25.98, parcel: 'petit' },
+  { value: '40x40', w: 400, h: 400, price: 29.98, parcel: 'grand' },
+  { value: '40x50', w: 400, h: 500, price: 37.98, parcel: 'grand' },
+  { value: '50x50', w: 500, h: 500, price: 39.98, parcel: 'grand' },
+  { value: '50x70', w: 500, h: 700, price: 47.58, parcel: 'grand' },
 ]
+
+/**
+ * Price list (EUR, VAT incl.). Tiles: one price per S/M/L range, per cut
+ * tile (a letter shared by two words is one tile). Frames: DIY-store price x 2.
+ */
+export const SHIPPING = [
+  { value: 'relais', label: 'Point relais', hint: 'Mondial Relay', price: { lettres: 4.15, petit: 7.99, grand: 15.99 } },
+  { value: 'domicile', label: 'À domicile', hint: 'Colissimo suivi', price: { lettres: 5.49, petit: 11.19, grand: 17.39 } },
+]
+
+const round2 = (x) => Math.round(x * 100) / 100
+
+/** Order price: tiles + frame + shipping. `frame` is a FRAMES entry or null. */
+export function quote({ tiles, tileMm, frame, shipping }) {
+  const range = sizeRange(tileMm)
+  const tilesTotal = round2(tiles * range.price)
+  const frameTotal = frame ? frame.price : 0
+  const ship = SHIPPING.find((s) => s.value === shipping) ?? SHIPPING[0]
+  const shippingTotal = ship.price[frame ? frame.parcel : 'lettres']
+  return {
+    range,
+    unit: range.price,
+    tiles: tilesTotal,
+    frame: frameTotal,
+    shipping: shippingTotal,
+    total: round2(tilesTotal + frameTotal + shippingTotal),
+  }
+}
+
+/** 12.5 -> "12,50 €" */
+export const euros = (x) =>
+  x.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
 const CELL_MIN = 12
 const CELL_MAX = 35
 const MARGIN_RATIO = 0.1

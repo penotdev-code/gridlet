@@ -3,7 +3,7 @@
   // S/M/L) or a ready-to-hang standard frame, where the tile size is computed
   // so the grid fills the backing board. Plus the letter height.
   import Choice from './Choice.svelte'
-  import { SIZES, sizeRange, OFFERS, FRAMES, MATERIAL, TILE_MIN, TILE_MAX, BACKGROUNDS, GAP_MIN, GAP_MAX } from './config.js'
+  import { SIZES, sizeRange, OFFERS, FRAMES, MATERIAL, TILE_MIN, TILE_MAX, BACKGROUNDS, GAP_MIN, GAP_MAX, euros } from './config.js'
 
   let {
     offer, tileMm, frame, fits, suggested, frameTile, maxTile, bg, letterPct,
@@ -65,10 +65,11 @@
           >
             <strong>{r.value}</strong>
             <small>{r.min}–{r.max} mm</small>
+            <small class="each">{euros(r.price)} / tuile</small>
           </button>
         {/each}
       </div>
-      <p class="hint">Chaque gamme a son prix : passer un palier change le tarif.</p>
+      <p class="hint">Prix par tuile découpée : une lettre partagée par deux mots compte une seule fois.</p>
     </div>
   {:else}
     <Choice label="Taille du cadre" options={frameOptions} value={frame} onchange={onframe} columns={3}>
@@ -77,10 +78,11 @@
           {#if o.value === suggested}<em>Conseillé</em>{/if}
           <strong>{cm(o.w)} × {cm(o.h)}</strong>
           <small>{o.fit ? `${String(o.fit.cell).replace('.', ',')} mm` : 'trop petit'}</small>
+          <small>{euros(o.price)}</small>
         </span>
       {/snippet}
     </Choice>
-    <p class="hint">Formats standards en cm, avec la plus grande taille de tuile possible.</p>
+    <p class="hint">Formats standards en cm, avec la plus grande taille de tuile possible. Prix du cadre seul, tuiles en plus.</p>
     {#if maxTile}
       <div class="slider">
         <div class="row">
@@ -178,6 +180,9 @@
   }
   .ranges button strong {
     font-size: 15px;
+  }
+  .ranges button small.each {
+    font-weight: 600;
   }
   .ranges button small {
     font-size: 10.5px;

@@ -5,7 +5,7 @@
   import { fade, fly } from 'svelte/transition'
   import { generateGrid } from './engine/index.js'
   import { annotate, SORTERS } from './lib/metrics.js'
-  import { MODES, FONTS, MATERIAL, sizeRange, ASSEMBLY_GAP_MM, OFFERS, FRAMES, BACKGROUNDS, fitFrame, suggestFrame } from './lib/config.js'
+  import { MODES, FONTS, MATERIAL, sizeRange, ASSEMBLY_GAP_MM, OFFERS, FRAMES, BACKGROUNDS, fitFrame, suggestFrame, SHIPPING, quote, euros } from './lib/config.js'
   import WordsStep from './lib/WordsStep.svelte'
   import StyleStep from './lib/StyleStep.svelte'
   import FormatStep from './lib/FormatStep.svelte'
@@ -38,6 +38,7 @@
   let offer = $state('lettres')
   // Frame picked by the customer; null = the suggested one for the layout.
   let frameKey = $state(null)
+  let shipping = $state('relais')
 
   const font = $derived(FONTS.find((f) => f.value === fontKey))
 
@@ -112,6 +113,16 @@
   const frame = $derived(frameKey && fits[frameKey] ? frameKey : suggested)
   const frameFit = $derived(offer === 'cadre' && frame ? fits[frame] : null)
   const cellMm = $derived(frameFit ? Math.min(frameTile ?? frameFit.cell, frameFit.cell) : tileMm)
+  const price = $derived(
+    grid
+      ? quote({
+          tiles: grid.cells.length,
+          tileMm: cellMm,
+          frame: frameFit ? FRAMES.find((f) => f.value === frame) : null,
+          shipping,
+        })
+      : null
+  )
   const gapMm = $derived(offer === 'cadre' ? frameGap : ASSEMBLY_GAP_MM)
   const bgColor = $derived(BACKGROUNDS.find((b) => b.value === bg).color)
   const noFrame = $derived(offer === 'cadre' && !!grid && !frame)
@@ -272,11 +283,26 @@
         <dt>Police</dt><dd>{font.label}</dd>
         <dt>Pièces</dt><dd>{grid ? `${grid.cells.length} lettres découpées` : '—'}</dd>
       </dl>
-      <div class="price"><span>Prix</span><strong>[PRIX] €</strong></div>
+      <div class="ship" role="radiogroup" aria-label="Livraison">
+        {#each SHIPPING as s (s.value)}
+          <button role="radio" aria-checked={shipping === s.value} class:on={shipping === s.value}
+            onclick={() => (shipping = s.value)}>
+            <strong>{s.label}</strong><small>{s.hint}</small>
+          </button>
+        {/each}
+      </div>
+      {#if price}
+        <dl class="bill">
+          <dt>{grid.cells.length} tuiles × {euros(price.unit)}</dt><dd>{euros(price.tiles)}</dd>
+          {#if price.frame}<dt>Cadre {frame.replace('x', ' × ')} cm</dt><dd>{euros(price.frame)}</dd>{/if}
+          <dt>Livraison</dt><dd>{euros(price.shipping)}</dd>
+        </dl>
+      {/if}
+      <div class="price"><span>Total TTC</span><strong>{price ? euros(price.total) : '—'}</strong></div>
       <p class="note">
         {offer === 'cadre'
-          ? 'Chaque lettre est découpée, gravée et collée dans notre atelier, puis le cadre est expédié en Colissimo suivi.'
-          : 'Chaque lettre est découpée et gravée dans notre atelier, puis expédiée en Colissimo suivi avec le gabarit de collage.'}
+          ? 'Chaque lettre est découpée, gravée et collée dans notre atelier, puis le cadre vous est expédié.'
+          : 'Chaque lettre est découpée et gravée dans notre atelier, puis expédiée avec le gabarit de collage.'}
         Produit personnalisé : pas de droit de rétractation.
       </p>
       <button class="buy" onclick={order}>Commander · paiement sécurisé</button>
@@ -556,6 +582,8 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
   }
   .summary h2 {
     margin: 0;
@@ -589,6 +617,40 @@
     font-family: var(--display);
     font-size: 28px;
     color: #f4f5f2;
+  }
+  .ship {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .ship button {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid #3a433d;
+    background: transparent;
+    color: #f4f5f2;
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+  }
+  .ship button small {
+    color: #a9b2ab;
+    font-size: 11px;
+  }
+  .ship button.on {
+    border-color: var(--gold);
+    box-shadow: inset 0 0 0 1px var(--gold);
+  }
+  .bill {
+    font-size: 13px;
+  }
+  .bill dd {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
   }
   .note {
     margin: 0;
