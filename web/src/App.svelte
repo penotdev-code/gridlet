@@ -277,7 +277,7 @@
         <dt>Grille</dt><dd>{dims ? `${cm(dims.w)} × ${cm(dims.h)} cm` : '—'}</dd>
         {#if offer === 'cadre'}<dt>Fond</dt><dd>{BACKGROUNDS.find((b) => b.value === bg).label}</dd>{/if}
         {#if offer === 'cadre'}<dt>Espacement</dt><dd>{String(frameGap).replace('.', ',')} mm</dd>{/if}
-        <dt>Tuiles</dt><dd>{String(cellMm).replace('.', ',')} mm{offer === 'lettres' ? ` · gamme ${sizeRange(cellMm).value}` : ''}</dd>
+        <dt>Tuiles</dt><dd>{String(cellMm).replace('.', ',')} mm · gamme {sizeRange(cellMm).value}</dd>
         <dt>Matière</dt><dd>{MATERIAL}</dd>
         <dt>Mode</dt><dd>{MODES.find((m) => m.value === mode).label}</dd>
         <dt>Police</dt><dd>{font.label}</dd>

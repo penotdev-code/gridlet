@@ -11,6 +11,16 @@
   } = $props()
 
   const range = $derived(sizeRange(tileMm))
+  const frameMm = $derived(maxTile ? Math.min(frameTile ?? maxTile, maxTile) : null)
+  const frameRange = $derived(frameMm ? sizeRange(frameMm) : null)
+  // S/M/L ranges this frame can reach, cut to the slider's span.
+  const frameRanges = $derived(
+    maxTile ? SIZES.filter((r) => r.min <= maxTile).map((r) => ({ ...r, top: Math.min(r.max, Math.floor(maxTile)) })) : []
+  )
+  function pickFrameRange(r) {
+    const v = Math.min(r.mm, maxTile)
+    onframetile(v >= maxTile ? null : v)
+  }
   const span = TILE_MAX - TILE_MIN + 1
   const mm = (v) => String(v).replace('.', ',') + ' mm'
 
@@ -87,11 +97,28 @@
       <div class="slider">
         <div class="row">
           <label for="taille-tuiles-cadre">Taille des tuiles</label>
-          <output for="taille-tuiles-cadre">{frameTile == null ? `${mm(maxTile)} · max` : mm(Math.min(frameTile, maxTile))}</output>
+          <output for="taille-tuiles-cadre">{mm(frameMm)}{frameTile == null ? ' · max' : ''} · gamme {frameRange.value}</output>
         </div>
         <input id="taille-tuiles-cadre" type="range" min={TILE_MIN} max={maxTile} step="0.5"
           value={Math.min(frameTile ?? maxTile, maxTile)}
           oninput={(e) => { const v = Number(e.currentTarget.value); onframetile(v >= maxTile ? null : v) }} />
+        <div class="ranges" role="radiogroup" aria-label="Gamme de taille">
+          {#each frameRanges as r (r.value)}
+            <button
+              role="radio"
+              aria-checked={frameRange.value === r.value}
+              class:on={frameRange.value === r.value}
+              style="flex: 1"
+              title={`${r.label} lettres`}
+              onclick={() => pickFrameRange(r)}
+            >
+              <strong>{r.value}</strong>
+              <small>{r.min}–{r.top} mm</small>
+              <small class="each">{euros(r.price)} / tuile</small>
+            </button>
+          {/each}
+        </div>
+        <p class="hint">Prix par tuile découpée, en plus du cadre. La taille maximale dépend du cadre choisi.</p>
       </div>
     {/if}
     <div class="slider">
