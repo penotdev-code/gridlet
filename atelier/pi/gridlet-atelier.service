@@ -1,0 +1,16 @@
+[Unit]
+Description=Gridlet atelier laser (page web G-code, port 8080)
+After=network-online.target rc-local.service
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/gridlet-atelier
+ExecStart=/usr/bin/python3 /home/pi/gridlet-atelier/atelier.py
+Restart=on-failure
+RestartSec=5
+# ne pas tuer vhusbdarm relance par le service lors d'un stop/restart
+KillMode=process
+
+[Install]
+WantedBy=multi-user.target

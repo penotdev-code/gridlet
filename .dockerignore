@@ -1,0 +1,6 @@
+.git
+engine/target
+web/node_modules
+web/dist
+web/src/engine/pkg
+atelier

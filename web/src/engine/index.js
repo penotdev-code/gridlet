@@ -1,25 +1,42 @@
-// Thin wrapper around the wasm-pack output. Initializes the WebAssembly module
-// once and exposes a typed-ish `generateGrid` helper to the rest of the app.
-import init, { generate_grid } from './pkg/gridlet_engine.js'
-import wasmUrl from './pkg/gridlet_engine_bg.wasm?url'
+// Promise-based client for the engine worker (see worker.js). The Rust/WASM
+// grid search runs off the main thread so animations stay smooth.
+//
+// Workshop files (laser sheets, gluing template) are produced by the native
+// build of the same crate (`gridlet` CLI today, the order server later), not
+// in the browser.
 
-let ready = null
+let worker = null
+let nextId = 0
+const pending = new Map()
 
-/** Ensure the WASM module is initialized (idempotent). */
-export function initEngine() {
-  if (!ready) {
-    ready = init({ module_or_path: wasmUrl })
+function getWorker() {
+  if (!worker) {
+    worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
+    worker.onmessage = ({ data }) => {
+      const p = pending.get(data.id)
+      if (!p) return
+      pending.delete(data.id)
+      data.ok ? p.resolve(data.result) : p.reject(new Error(data.error))
+    }
+    worker.onerror = (e) => {
+      for (const p of pending.values()) p.reject(new Error(e.message || 'Erreur du moteur'))
+      pending.clear()
+    }
   }
-  return ready
+  return worker
 }
 
 /**
  * Generate crossword grids.
  * @param {{ words: { text: string, direction: 'horizontal'|'vertical'|'both' }[],
  *           gap: number }} input
- * @returns {{ grids: any[], count: number, pivots_tested: number, truncated: boolean }}
+ * @returns {Promise<{ grids: any[], count: number, pivots_tested: number, truncated: boolean }>}
  */
-export async function generateGrid(input) {
-  await initEngine()
-  return generate_grid(input)
+export function generateGrid(input) {
+  return new Promise((resolve, reject) => {
+    const id = nextId++
+    pending.set(id, { resolve, reject })
+    // Plain JSON copy: Svelte state proxies cannot cross the worker boundary.
+    getWorker().postMessage({ id, payload: JSON.parse(JSON.stringify(input)) })
+  })
 }
