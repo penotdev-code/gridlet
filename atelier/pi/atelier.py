@@ -151,6 +151,49 @@ def vh_stop():
     raise RuntimeError("VirtualHere ne s'arrete pas")
 
 
+# Le convertisseur USB-serie de la laser (CH340). VirtualHere detache le pilote
+# ch341 de son interface au demarrage et le noyau ne le rattache pas quand
+# VirtualHere s'arrete : on le fait a la main via sysfs.
+USB_IDS = {("1a86", "7523")}
+USB_DEVICES = "/sys/bus/usb/devices"
+CH341_DRIVER = "/sys/bus/usb/drivers/ch341"
+
+
+def serial_ifaces():
+    """Interfaces USB (ex. 1-1.3:1.0) du convertisseur de la laser."""
+    found = []
+    try:
+        names = sorted(os.listdir(USB_DEVICES))
+    except OSError:
+        return found
+    for name in names:
+        if ":" not in name:
+            continue
+        dev = os.path.join(USB_DEVICES, name.split(":", 1)[0])
+        try:
+            with open(os.path.join(dev, "idVendor")) as f:
+                vid = f.read().strip()
+            with open(os.path.join(dev, "idProduct")) as f:
+                pid = f.read().strip()
+        except OSError:
+            continue
+        if (vid, pid) in USB_IDS:
+            found.append(name)
+    return found
+
+
+def sysfs_write(path, value):
+    subprocess.run(["sudo", "-n", "tee", path], input=value.encode(),
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def bind_serial():
+    for iface in serial_ifaces():
+        if not os.path.exists(os.path.join(USB_DEVICES, iface, "driver")):
+            journal("Rattachement du pilote ch341 a " + iface)
+            sysfs_write(os.path.join(CH341_DRIVER, "bind"), iface)
+
+
 def vh_start():
     if vh_running():
         journal("VirtualHere tourne deja")
@@ -260,8 +303,11 @@ class Job(threading.Thread):
         for i in range(150):
             if os.path.exists(SERIAL_DEV):
                 return
-            if i == 50:
+            if i == 5:
                 subprocess.run(["sudo", "-n", "modprobe", "ch341"])
+                bind_serial()
+            if i == 50:
+                bind_serial()
             time.sleep(0.1)
         raise RuntimeError(SERIAL_DEV + " n'apparait pas")
 
