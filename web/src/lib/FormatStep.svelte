@@ -45,7 +45,7 @@
   </Choice>
 
   {#if offer === 'lettres'}
-    <Choice label="Taille des tuiles" options={SIZES} value={preset} onchange={(v) => ontile(SIZES.find((s) => s.value === v).mm)} columns={3}>
+    <Choice label="Tailles courantes" options={SIZES} value={preset} onchange={(v) => ontile(SIZES.find((s) => s.value === v).mm)} columns={3}>
       {#snippet children(o)}
         <span class="size">
           <strong>{o.value}</strong>
@@ -55,7 +55,7 @@
     </Choice>
     <div class="slider">
       <div class="row">
-        <label for="taille-tuiles">Sur mesure</label>
+        <label for="taille-tuiles">Taille des tuiles</label>
         <output for="taille-tuiles">{mm(tileMm)}</output>
       </div>
       <input id="taille-tuiles" type="range" min={TILE_MIN} max={TILE_MAX} step="1" value={tileMm}
