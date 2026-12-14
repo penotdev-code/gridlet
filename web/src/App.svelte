@@ -5,7 +5,7 @@
   import { fade, fly } from 'svelte/transition'
   import { generateGrid } from './engine/index.js'
   import { annotate, SORTERS } from './lib/metrics.js'
-  import { MODES, FONTS, MATERIAL, sizeRange, ASSEMBLY_GAP_MM, OFFERS, FRAMES, BACKGROUNDS, fitFrame, suggestFrame, SHIPPING, quote, euros } from './lib/config.js'
+  import { MODES, FONTS, MATERIAL, SIZES, sizeRange, ASSEMBLY_GAP_MM, OFFERS, FRAMES, BACKGROUNDS, fitFrame, suggestFrame, SHIPPING, quote, euros } from './lib/config.js'
   import WordsStep from './lib/WordsStep.svelte'
   import StyleStep from './lib/StyleStep.svelte'
   import FormatStep from './lib/FormatStep.svelte'
@@ -30,8 +30,9 @@
   let fontKey = $state('moderne')
   let letterPct = $state(56)
   let tileMm = $state(20)
-  // Frame offer: tile size chosen by the customer, null = as big as the frame allows.
-  let frameTile = $state(null)
+  // Frame offer: tile size chosen by the customer (default: middle of the M
+  // range, capped by the frame), null = as big as the frame allows.
+  let frameTile = $state(SIZES.find((s) => s.value === 'M').mm)
   let bg = $state('ivoire')
   // Space between glued tiles (mm): fixed for loose letters, chosen for frames.
   let frameGap = $state(ASSEMBLY_GAP_MM)
