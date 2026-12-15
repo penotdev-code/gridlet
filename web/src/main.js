@@ -11,7 +11,8 @@ import '@fontsource/space-mono/700.css'
 import '@fontsource/caveat/700.css'
 import './app.css'
 import App from './App.svelte'
+import { loadCatalog } from './lib/catalog.js'
 
-const app = mount(App, { target: document.getElementById('app') })
-
-export default app
+// Prices and availability come from the admin page (Supabase); built-in
+// values are used if it cannot be reached within a few seconds.
+loadCatalog().then(() => mount(App, { target: document.getElementById('app') }))

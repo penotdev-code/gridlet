@@ -13,7 +13,9 @@
 //!   * `pieces` one cut tile per letter, laid out on laser sheets (atelier);
 //!   * `frame` standard frame sizes and tile fitting (atelier);
 //!   * `gcode` G-code for GRBL lasers, one file per sheet (atelier);
-//!   * `template` the printable 1:1 gluing template, as PDF (atelier).
+//!   * `template` the printable 1:1 gluing template, as PDF (atelier);
+//!   * `files` every workshop file of an order at once, also exported to
+//!     WebAssembly for the admin page (atelier).
 
 pub mod generate;
 #[cfg(feature = "atelier")]
@@ -26,6 +28,8 @@ pub mod glyph;
 pub mod pieces;
 #[cfg(feature = "atelier")]
 pub mod template;
+#[cfg(feature = "atelier")]
+pub mod files;
 
 pub use generate::{generate, sort_aesthetic, CellOut, GenerateInput, GridOut, Output, WordDir, WordSpec};
 

@@ -8,3 +8,4 @@
 # Generated WASM package (rebuilt by `npm run build:engine`)
 /web/src/engine/pkg/
 __pycache__/
+/web/src/admin/pkg/

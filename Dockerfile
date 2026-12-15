@@ -15,6 +15,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends binaryen \
 WORKDIR /src
 COPY engine ./engine
 RUN wasm-pack build engine --target web --out-dir /pkg --out-name gridlet_engine --release -- --no-default-features
+# Page d'admin : moteur complet (fichiers d'atelier). Sans wasm-opt : la version
+# de binaryen des dépôts Debian casse ce module plus gros.
+RUN wasm-pack build engine --target web --out-dir /pkg-admin --out-name gridlet_atelier --release --no-opt
 
 # 2. Front Svelte / Vite
 FROM node:22-slim AS web
@@ -23,6 +26,7 @@ COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web ./
 COPY --from=engine /pkg ./src/engine/pkg
+COPY --from=engine /pkg-admin ./src/admin/pkg
 # Servi à la racine du domaine (et non sous /gridlet/ comme sur GitHub Pages).
 RUN npx vite build --base /
 
