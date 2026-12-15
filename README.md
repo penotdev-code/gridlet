@@ -38,6 +38,14 @@ La feature Cargo `atelier` (activée par défaut) regroupe glyph, pieces et
 template. Le build WASM la désactive (`--no-default-features`) : le module
 envoyé au navigateur pèse ~100 Ko.
 
+## Administration
+
+Page `/admin/` (réservée à Paul : mot de passe + code TOTP) pour régler les prix
+des lettres, des cadres et de la livraison, la disponibilité des cadres et des
+couleurs de fond, suivre les commandes et télécharger leurs fichiers d'atelier
+(plaques SVG / G-code, gabarit PDF), par commande ou en lot. Données sur
+Supabase ; règles d'accès et mise en place dans [`supabase/README.md`](supabase/README.md).
+
 ## Prérequis
 
 - [Rust](https://rustup.rs) avec la cible `wasm32-unknown-unknown`

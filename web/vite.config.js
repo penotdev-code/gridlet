@@ -1,10 +1,20 @@
 import { defineConfig } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
+import { resolve } from 'node:path'
 
 // Served at https://<user>.github.io/gridlet/ in production, root in dev.
 export default defineConfig(({ command }) => ({
   base: command === 'build' ? '/gridlet/' : '/',
   plugins: [svelte()],
+  build: {
+    // Two pages: the public configurator and the admin page (admin/).
+    rollupOptions: {
+      input: {
+        main: resolve(import.meta.dirname, 'index.html'),
+        admin: resolve(import.meta.dirname, 'admin/index.html'),
+      },
+    },
+  },
   // The engine runs in a module Web Worker (src/engine/worker.js).
   worker: { format: 'es' },
   server: {

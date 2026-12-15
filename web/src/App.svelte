@@ -33,13 +33,13 @@
   // Frame offer: tile size chosen by the customer (default: middle of the M
   // range, capped by the frame), null = as big as the frame allows.
   let frameTile = $state(SIZES.find((s) => s.value === 'M').mm)
-  let bg = $state('ivoire')
+  let bg = $state((BACKGROUNDS.find((b) => b.value === 'ivoire') ?? BACKGROUNDS[0]).value)
   // Space between glued tiles (mm): fixed for loose letters, chosen for frames.
   let frameGap = $state(ASSEMBLY_GAP_MM)
   let offer = $state('lettres')
   // Frame picked by the customer; null = the suggested one for the layout.
   let frameKey = $state(null)
-  let shipping = $state('relais')
+  let shipping = $state((SHIPPING.find((s) => s.value === 'relais') ?? SHIPPING[0]).value)
 
   const font = $derived(FONTS.find((f) => f.value === fontKey))
 

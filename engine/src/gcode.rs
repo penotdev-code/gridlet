@@ -17,6 +17,7 @@ use crate::pieces::{placements, rounded_square_segs, tile_engraving, used_height
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(default)]
 pub struct GcodeOptions {
     /// `S` value for 100 % power (GRBL `$30`).
     pub s_max: f64,

@@ -4,3 +4,4 @@ web/node_modules
 web/dist
 web/src/engine/pkg
 atelier
+web/src/admin/pkg
