@@ -7,11 +7,12 @@ export default defineConfig(({ command }) => ({
   base: command === 'build' ? '/gridlet/' : '/',
   plugins: [svelte()],
   build: {
-    // Two pages: the public configurator and the admin page (admin/).
+    // Three pages: the configurator, the legal pages (infos/) and the admin page (admin/).
     rollupOptions: {
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         admin: resolve(import.meta.dirname, 'admin/index.html'),
+        infos: resolve(import.meta.dirname, 'infos/index.html'),
       },
     },
   },
