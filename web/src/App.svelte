@@ -11,6 +11,7 @@
   import FormatStep from './lib/FormatStep.svelte'
   import TilePreview from './lib/TilePreview.svelte'
   import Thumbs from './lib/Thumbs.svelte'
+  import { SELLER, DELAYS } from './lib/legal.js'
 
   let nextId = 0
   const makeWord = (text, orientation = 'both') => ({ id: nextId++, text, orientation })
@@ -131,7 +132,17 @@
   const incomplete = $derived(!!grid && placed < words.length)
 
   let toast = $state('')
+  // The customer must accept the CGV (and see that the item is made to order)
+  // before the payment button does anything.
+  let accepted = $state(false)
+  const infos = (hash) => `${import.meta.env.BASE_URL}infos/#${hash}`
   function order() {
+    if (!accepted) {
+      toast = 'Cochez l’acceptation des conditions générales de vente pour commander.'
+      document.getElementById('cgv-ok')?.focus()
+      setTimeout(() => (toast = ''), 3500)
+      return
+    }
     toast = 'La commande en ligne arrive bientôt : votre configuration est prête.'
     setTimeout(() => (toast = ''), 3500)
   }
@@ -304,11 +315,30 @@
         {offer === 'cadre'
           ? 'Chaque lettre est découpée, gravée et collée dans notre atelier, puis le cadre vous est expédié.'
           : 'Chaque lettre est découpée et gravée dans notre atelier, puis expédiée avec le gabarit de collage.'}
-        Produit personnalisé : pas de droit de rétractation.
+        Délai de fabrication : {DELAYS.making}, puis expédition.
       </p>
-      <button class="buy" onclick={order}>Commander · paiement sécurisé</button>
+      <label class="accept">
+        <input id="cgv-ok" type="checkbox" bind:checked={accepted} />
+        <span>
+          J'ai vérifié l'orthographe et l'aperçu, et j'accepte les
+          <a href={infos('cgv')} target="_blank" rel="noopener">conditions générales de vente</a>.
+          Produit fabriqué selon mes choix : je renonce au droit de rétractation
+          (article L. 221-28, 3° du Code de la consommation).
+        </span>
+      </label>
+      <button class="buy" onclick={order}>Commander avec obligation de paiement</button>
     </aside>
   </main>
+
+  <footer>
+    <span>© {new Date().getFullYear()} {SELLER.brand}</span>
+    <nav aria-label="Informations légales">
+      <a href={infos('mentions')}>Mentions légales</a>
+      <a href={infos('cgv')}>CGV</a>
+      <a href={infos('confidentialite')}>Confidentialité</a>
+      <a href={`mailto:${SELLER.email}`}>Contact</a>
+    </nav>
+  </footer>
 
   {#if toast}
     <div class="toast" role="status" transition:fly={{ y: 20, duration: 200 }}>{toast}</div>
@@ -658,6 +688,37 @@
     font-size: 13px;
     line-height: 1.5;
     color: #a9b2ab;
+  }
+  .accept {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+  .accept input {
+    margin-top: 3px;
+    accent-color: var(--gold);
+  }
+  .accept a {
+    color: inherit;
+  }
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 24px;
+    padding: 16px 32px 24px;
+    font-size: 0.82rem;
+    opacity: 0.75;
+  }
+  footer nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  footer a {
+    color: inherit;
   }
   .buy {
     margin-top: auto;
