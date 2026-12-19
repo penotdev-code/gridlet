@@ -12,6 +12,7 @@
   import TilePreview from './lib/TilePreview.svelte'
   import Thumbs from './lib/Thumbs.svelte'
   import { SELLER, DELAYS } from './lib/legal.js'
+  import { startCheckout, checkoutReturn } from './lib/checkout.js'
 
   let nextId = 0
   const makeWord = (text, orientation = 'both') => ({ id: nextId++, text, orientation })
@@ -136,15 +137,39 @@
   // before the payment button does anything.
   let accepted = $state(false)
   const infos = (hash) => `${import.meta.env.BASE_URL}infos/#${hash}`
-  function order() {
+  // Back from the Stripe page: thank the customer, or say nothing was charged.
+  let returned = $state(checkoutReturn())
+  let paying = $state(false)
+  function flash(msg, ms = 4000) {
+    toast = msg
+    setTimeout(() => (toast = ''), ms)
+  }
+  async function order() {
     if (!accepted) {
-      toast = 'Cochez l’acceptation des conditions générales de vente pour commander.'
+      flash('Cochez l’acceptation des conditions générales de vente pour commander.', 3500)
       document.getElementById('cgv-ok')?.focus()
-      setTimeout(() => (toast = ''), 3500)
       return
     }
-    toast = 'La commande en ligne arrive bientôt : votre configuration est prête.'
-    setTimeout(() => (toast = ''), 3500)
+    if (!grid) return flash('Ajoutez des mots qui se croisent pour obtenir une grille.')
+    if (noFrame) return flash('Cette grille ne tient dans aucun cadre : choisissez les lettres seules ou retirez un mot.')
+    if (paying) return
+    paying = true
+    try {
+      await startCheckout({
+        offer,
+        words: words.map((w) => ({ text: w.text, direction: w.orientation })),
+        grid: { rows: grid.rows, cols: grid.cols, crossings: grid.crossings, letters: grid.letters, words: grid.words, islands: grid.islands, cells: grid.cells },
+        tile: { cell_size: cellMm, letter_ratio: letterPct / 100, font: fontKey, mode, assembly_gap: gapMm },
+        board: frameFit ? [frameFit.w, frameFit.h] : null,
+        frame: frameFit ? frame : null,
+        background: offer === 'cadre' ? bg : null,
+        shipping,
+      })
+      // The page is leaving for Stripe: keep the button busy.
+    } catch (e) {
+      paying = false
+      flash(e.message, 6000)
+    }
   }
 </script>
 
@@ -326,7 +351,10 @@
           (article L. 221-28, 3° du Code de la consommation).
         </span>
       </label>
-      <button class="buy" onclick={order}>Commander avec obligation de paiement</button>
+      <button class="buy" onclick={order} disabled={paying} aria-busy={paying}>
+        {paying ? 'Ouverture du paiement sécurisé…' : 'Commander avec obligation de paiement'}
+      </button>
+      <p class="secure">Paiement sécurisé par carte via Stripe.</p>
     </aside>
   </main>
 
@@ -339,6 +367,27 @@
       <a href={`mailto:${SELLER.email}`}>Contact</a>
     </nav>
   </footer>
+
+  {#if returned}
+    <div class="backdrop" transition:fade={{ duration: 150 }}>
+      <div class="thanks" role="dialog" aria-modal="true" aria-labelledby="thanks-title">
+        {#if returned === 'merci'}
+          <h2 id="thanks-title">Merci pour votre commande !</h2>
+          <p>
+            Votre paiement est confirmé. Vous allez recevoir un e-mail récapitulatif.
+            Nous fabriquons votre grille sous {DELAYS.making}, puis nous l'expédions
+            ({DELAYS.delivery}).
+          </p>
+        {:else}
+          <h2 id="thanks-title">Paiement annulé</h2>
+          <p>Rien n'a été débité. Votre grille est toujours là : vous pouvez la modifier ou réessayer.</p>
+        {/if}
+        <button class="next" onclick={() => (returned = null)}>
+          {returned === 'merci' ? 'Créer une autre grille' : 'Revenir à ma grille'}
+        </button>
+      </div>
+    </div>
+  {/if}
 
   {#if toast}
     <div class="toast" role="status" transition:fly={{ y: 20, duration: 200 }}>{toast}</div>
@@ -730,6 +779,46 @@
     font-weight: 700;
   }
 
+  .buy:disabled {
+    opacity: 0.7;
+    cursor: progress;
+  }
+  .secure {
+    margin: 6px 0 0;
+    text-align: center;
+    font-size: 12px;
+    color: #a9b2ab;
+  }
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgba(20, 28, 24, 0.45);
+  }
+  .thanks {
+    max-width: 420px;
+    padding: 28px;
+    border-radius: 20px;
+    background: #fffdf8;
+    color: var(--ink);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+  }
+  .thanks h2 {
+    margin: 0 0 10px;
+  }
+  .thanks p {
+    margin: 0 0 20px;
+    line-height: 1.5;
+  }
+  .thanks .next {
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-weight: 600;
+  }
   .toast {
     position: fixed;
     left: 50%;

@@ -1,0 +1,11 @@
+# Seuls réglages lus par `supabase functions deploy`.
+# Les deux fonctions de paiement sont publiques : `checkout` est appelée par le
+# site avec la clé publishable (qui n'est pas un JWT) et vérifie l'origine ;
+# `stripe-webhook` est appelée par Stripe et vérifie la signature Stripe.
+project_id = "apmbevxzomxnvnxfcbjp"
+
+[functions.checkout]
+verify_jwt = false
+
+[functions.stripe-webhook]
+verify_jwt = false

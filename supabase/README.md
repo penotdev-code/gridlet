@@ -79,3 +79,53 @@ Avec `config.grid` et `config.tile`, la page admin régénère à tout moment le
 fichiers d'atelier (plaques SVG / G-code, gabarit PDF, grille.json), identiques
 à ceux de l'outil `gridlet` en ligne de commande. Des fichiers déposés dans le
 bucket `orders/<id>/` sont ajoutés au zip de la commande.
+
+## Paiement (Stripe Checkout)
+
+```
+site ──POST config──▶ fonction checkout ──▶ pending_orders (non payée)
+                         │ recalcule le prix depuis le catalogue
+                         └──▶ Stripe Checkout (page de paiement hébergée par Stripe)
+Stripe ──webhook signé──▶ fonction stripe-webhook ──▶ orders (« à produire »)
+```
+
+- `functions/checkout` : vérifie la configuration (grille, tuiles, cadre,
+  fond, livraison), recalcule le prix à partir des tables, range la commande
+  dans `pending_orders` et renvoie l'adresse de la page Stripe. N'accepte que
+  les origines listées dans le secret `SITE_URL`.
+- `functions/stripe-webhook` : vérifie la signature Stripe, puis à la
+  confirmation du paiement recopie la commande dans `orders` avec le client,
+  l'adresse et l'identifiant de session (`payment_ref`, unique : un événement
+  reçu deux fois ne crée pas deux commandes). Un paiement en mode test est
+  marqué « PAIEMENT DE TEST » dans la note admin.
+- `pending_orders` n'est lisible que par le serveur ; les commandes jamais
+  payées sont effacées à l'expiration de la session ou après 3 jours.
+
+### Secrets des fonctions (Supabase → Edge Functions → Secrets)
+
+| Secret | Valeur |
+| --- | --- |
+| `STRIPE_SECRET_KEY` | clé secrète Stripe (`sk_test_…` en test, puis `sk_live_…` ou une clé restreinte `rk_…`) |
+| `STRIPE_WEBHOOK_SECRET` | secret de signature du webhook (`whsec_…`), affiché par Stripe à la création du webhook |
+| `SITE_URL` | adresses du site autorisées, séparées par des virgules, ex. `https://gridlet.fr,http://192.168.0.41:8081` |
+
+`SUPABASE_URL` et la clé service_role sont fournies automatiquement aux fonctions.
+Aucune de ces clés ne va dans le dépôt ni dans le site.
+
+### Webhook côté Stripe
+
+Destination : `https://apmbevxzomxnvnxfcbjp.supabase.co/functions/v1/stripe-webhook`,
+événements `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+`checkout.session.expired`.
+
+### Déploiement des fonctions
+
+```sh
+supabase functions deploy checkout stripe-webhook --project-ref apmbevxzomxnvnxfcbjp
+```
+
+(`supabase/config.toml` désactive la vérification JWT de ces deux fonctions :
+le site les appelle avec la clé publishable et Stripe sans clé du tout ; elles
+font leurs propres contrôles.)
+
+Carte de test : `4242 4242 4242 4242`, date future, CVC quelconque.
