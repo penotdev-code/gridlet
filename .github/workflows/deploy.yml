@@ -1,8 +1,9 @@
 name: Deploy to GitHub Pages
 
+# Ancienne démo publique. Le site de production est gridlet.fr
+# (production.yml) : Pages n'est plus publié qu'à la main, pour éviter une
+# copie de la boutique en ligne à une autre adresse.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

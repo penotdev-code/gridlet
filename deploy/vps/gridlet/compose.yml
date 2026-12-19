@@ -1,0 +1,35 @@
+# Site gridlet.fr sur le VPS de production (/srv/gridlet/compose.yml).
+#
+# Ce fichier est recopié sur le VPS à chaque déploiement par le workflow
+# .github/workflows/production.yml, qui écrit aussi /srv/gridlet/.env
+# (IMAGE_TAG = commit déployé). Pour revenir à une version précédente,
+# relancer le workflow à la main avec le tag voulu.
+services:
+  gridlet:
+    image: ghcr.io/penotdev-code/gridlet:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - web
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.gridlet.rule=Host(`gridlet.fr`) || Host(`www.gridlet.fr`)
+      - traefik.http.routers.gridlet.entrypoints=websecure
+      - traefik.http.routers.gridlet.tls.certresolver=le
+      - traefik.http.routers.gridlet.middlewares=gridlet-www,gridlet-hsts
+      # www.gridlet.fr → gridlet.fr (redirection permanente)
+      - traefik.http.middlewares.gridlet-www.redirectregex.regex=^https://www\.gridlet\.fr/(.*)
+      - traefik.http.middlewares.gridlet-www.redirectregex.replacement=https://gridlet.fr/$${1}
+      - traefik.http.middlewares.gridlet-www.redirectregex.permanent=true
+      - traefik.http.middlewares.gridlet-hsts.headers.stsSeconds=31536000
+      - traefik.http.services.gridlet.loadbalancer.server.port=80
+
+networks:
+  web:
+    external: true
