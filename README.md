@@ -85,6 +85,12 @@ L'image compile le moteur en WASM, construit le front servi à la racine (`/`)
 et le sert avec nginx (`deploy/nginx.conf`, type `application/wasm`). Elle se
 construit aussi bien en arm64 (Raspberry Pi 5, Dokploy) qu'en x86_64.
 
+## Production (gridlet.fr)
+
+Chaque push sur `main` est testé, construit en image Docker (ghcr.io) puis mis
+en ligne sur le VPS OVH par GitHub Actions. Préparation du serveur, DNS et
+secrets à créer : [`deploy/vps/README.md`](deploy/vps/README.md).
+
 ## Tester le moteur (Rust)
 
 ```bash

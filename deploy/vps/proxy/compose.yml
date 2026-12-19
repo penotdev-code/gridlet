@@ -1,0 +1,41 @@
+# Proxy HTTPS commun du VPS de production (/srv/proxy/compose.yml).
+#
+# Traefik reçoit tout le trafic 80/443, obtient les certificats Let's Encrypt
+# et route chaque domaine vers le bon conteneur d'après ses labels Docker.
+# Un site ajouté plus tard (ex. sanabah.com) n'a qu'à rejoindre le réseau
+# « web » avec ses propres labels : ce fichier ne change pas.
+#
+# Installé une fois par deploy/vps/setup.sh ; lancé avec :
+#   cd /srv/proxy && docker compose up -d
+services:
+  traefik:
+    image: traefik:v3
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=web
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.le.acme.httpchallenge=true
+      - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL:-}
+      - --log.level=WARN
+      - --accesslog=false
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./letsencrypt:/letsencrypt
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - web
+
+networks:
+  web:
+    name: web
